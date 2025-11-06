@@ -16,8 +16,7 @@ def _decompress_gz(gzip_buffer: bytes):
     return zlib.decompress(gzip_buffer, zlib.MAX_WBITS | 16).decode()
 
 
-def get_hash(**kwargs: Any) -> str:
+def get_hash(**kwargs: Any) ->str:
     """Create hash from a dict."""
-    return hashlib.sha224(
-        json.dumps(kwargs, sort_keys=True, default=str).encode()
-    ).hexdigest()
+    json_str = json.dumps(kwargs, sort_keys=True)
+    return hashlib.sha256(json_str.encode("utf-8")).hexdigest()
