@@ -151,6 +151,6 @@ def bbox_union(
     return (
         min(bbox_1[0], bbox_2[0]),
         min(bbox_1[1], bbox_2[1]),
-        max(bbox_1[2], bbox_2[2]),
-        max(bbox_1[3], bbox_2[3]),
+        min(bbox_1[2], bbox_2[2]),
+        min(bbox_1[3], bbox_2[3]),
     )
