@@ -25,5 +25,6 @@ class MemoryBackend(BaseBackend):
         """Write mosaicjson document."""
         pass
 
-    def _read(self) -> MosaicJSON:
-        pass
+    def _read(self) ->MosaicJSON:
+        """TODO: Implement this function"""
+        return self.mosaicjson
