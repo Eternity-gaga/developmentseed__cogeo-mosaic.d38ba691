@@ -25,37 +25,42 @@ def default_accessor(feature: Dict) -> str:
     return feature["properties"]["path"]
 
 
-def default_filter(
-    tile: morecantile.Tile,
-    dataset: Sequence[Dict],
-    geoms: Sequence[polygons],
-    minimum_tile_cover: float = None,
-    tile_cover_sort: bool = False,
-    maximum_items_per_tile: Optional[int] = None,
-) -> List:
+def default_filter(tile: morecantile.Tile, dataset: Sequence[Dict], geoms:
+    Sequence[polygons], minimum_tile_cover: float=None, tile_cover_sort:
+    bool=False, maximum_items_per_tile: Optional[int]=None) -> list:
     """Filter and/or sort dataset per intersection coverage."""
-    indices = list(range(len(dataset)))
+    # Get tile polygon from tile bounds
+    tile_bounds = WEB_MERCATOR_TMS.bounds(tile)
+    tile_polygon = polygons([[
+        (tile_bounds[0], tile_bounds[1]),
+        (tile_bounds[0], tile_bounds[3]),
+        (tile_bounds[2], tile_bounds[3]),
+        (tile_bounds[2], tile_bounds[1]),
+        (tile_bounds[0], tile_bounds[1]),
+    ]])
 
-    if minimum_tile_cover or tile_cover_sort:
-        tile_geom = polygons(
-            WEB_MERCATOR_TMS.feature(tile)["geometry"]["coordinates"][0]
-        )
-        int_pcts = _intersect_percent(tile_geom, geoms)
+    # Compute coverage for each geometry
+    coverage_list = []
+    for feature, geom in zip(dataset, geoms):
+        coverage = _intersect_percent(geom, tile_polygon)
+        coverage_list.append((feature, coverage))
 
-        if minimum_tile_cover:
-            if minimum_tile_cover > 1.0:
-                raise MosaicError("`minimum_tile_cover` HAS TO be between 0 and 1.")
+    # Filter by minimum_tile_cover if provided
+    if minimum_tile_cover is not None:
+        coverage_list = [
+            (feat, cov) for feat, cov in coverage_list if cov >= minimum_tile_cover
+        ]
 
-            indices = [ind for ind in indices if int_pcts[ind] > minimum_tile_cover]
+    # Sort by coverage if requested
+    if tile_cover_sort:
+        coverage_list.sort(key=lambda x: x[1], reverse=True)
 
-        if tile_cover_sort:
-            # https://stackoverflow.com/a/9764364
-            _, indices = zip(*sorted(zip(int_pcts, indices), reverse=True))
+    # Limit number of items if requested
+    if maximum_items_per_tile is not None:
+        coverage_list = coverage_list[:maximum_items_per_tile]
 
-    if maximum_items_per_tile:
-        indices = indices[:maximum_items_per_tile]
-
-    return [dataset[ind] for ind in indices]
+    # Return list of features
+    return [feat for feat, _ in coverage_list]
 
 
 class MosaicJSON(BaseModel, validate_assignment=True):
