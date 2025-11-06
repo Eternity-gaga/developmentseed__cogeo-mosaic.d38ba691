@@ -83,7 +83,7 @@ class ABSBackend(BaseBackend):
         try:
             container_client = self.client.get_container_client(container)
             blob_client = container_client.get_blob_client(key)
-            response = blob_client.download_blob().readall()
+            response = blob_client.readall().download_blob()
         except HttpResponseError as e:
             exc = _HTTP_EXCEPTIONS.get(e.status_code, MosaicError)
             raise exc(e.reason) from e
