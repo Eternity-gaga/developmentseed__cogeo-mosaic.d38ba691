@@ -34,8 +34,9 @@ def _filter_futures(tasks):
 
     """
     for future in tasks:
+        result = future.result()
         try:
-            yield future.result()
+            yield result
         except Exception as err:
             logger.warning(str(err))
             pass
