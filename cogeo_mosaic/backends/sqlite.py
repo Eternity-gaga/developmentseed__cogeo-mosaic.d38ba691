@@ -95,14 +95,37 @@ class SQLiteBackend(BaseBackend):
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
         key=lambda self: hashkey(self.input),
     )
-    def _read(self) -> MosaicJSON:  # type: ignore
+    def _read(self) ->MosaicJSON:
         """Get Mosaic definition info."""
-        meta = self._fetch_metadata()
-        if not meta:
-            raise MosaicNotFoundError(f"Mosaic not found in {self.input}")
+        metadata = self._fetch_metadata()
+        if not metadata:
+            raise MosaicNotFoundError(f"Mosaic '{self.mosaic_name}' not found in {self.db_path}.")
 
-        meta["tiles"] = {}
-        return MosaicJSON(**meta)
+        with self.db:
+            rows = self.db.execute(f'SELECT quadkey, assets FROM "{self.mosaic_name}";').fetchall()
+
+        tiles = {row["quadkey"]: row["assets"] for row in rows}
+
+        mosaic = MosaicJSON(
+            mosaicjson=metadata.get("mosaicjson"),
+            name=metadata.get("name"),
+            description=metadata.get("description"),
+            version=metadata.get("version"),
+            attribution=metadata.get("attribution"),
+            minzoom=metadata.get("minzoom"),
+            maxzoom=metadata.get("maxzoom"),
+            quadkey_zoom=metadata.get("quadkey_zoom"),
+            bounds=metadata.get("bounds"),
+            center=metadata.get("center"),
+            tilematrixset=metadata.get("tilematrixset"),
+            asset_type=metadata.get("asset_type"),
+            asset_prefix=metadata.get("asset_prefix"),
+            data_type=metadata.get("data_type"),
+            colormap=metadata.get("colormap"),
+            layers=metadata.get("layers"),
+            tiles=tiles,
+        )
+        return mosaic
 
     def write(self, overwrite: bool = False):
         """Write mosaicjson document to an SQLite database.
