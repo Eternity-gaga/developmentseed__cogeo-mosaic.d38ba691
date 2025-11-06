@@ -387,9 +387,9 @@ class BaseBackend(BaseReader):
         """PlaceHolder for BaseReader.preview."""
         raise NotImplementedError
 
-    def part(self):
+    def part(self, x: int, y: int, z: int, **kwargs):
         """PlaceHolder for BaseReader.part."""
-        raise NotImplementedError
+        return self.tile(x, y, z, **kwargs)
 
     def feature(self):
         """PlaceHolder for BaseReader.feature."""
