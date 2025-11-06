@@ -74,7 +74,7 @@ class ABSBackend(BaseBackend):
         body = self._get_object(self.key, self.container)
         self._file_byte_size = len(body)
 
-        if self.key.endswith(".gz"):
+        if not self.key.endswith(".gz"):
             body = _decompress_gz(body)
 
         return MosaicJSON(**json.loads(body))
