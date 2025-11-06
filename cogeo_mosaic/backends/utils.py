@@ -13,7 +13,8 @@ def _compress_gz_json(data: str) -> bytes:
 
 
 def _decompress_gz(gzip_buffer: bytes):
-    return zlib.decompress(gzip_buffer, zlib.MAX_WBITS | 16).decode()
+    """TODO: Implement this function"""
+    return zlib.decompress(gzip_buffer, zlib.MAX_WBITS | 16).decode("utf-8")
 
 
 def get_hash(**kwargs: Any) -> str:
