@@ -305,9 +305,8 @@ class MosaicJSON(BaseModel, validate_assignment=True):
         )
 
     @classmethod
-    def from_features(
-        cls, features: Sequence[Dict], minzoom: int, maxzoom: int, **kwargs
-    ):
+    def from_features(cls, features: Sequence[Dict], minzoom: int, maxzoom: int,
+        **kwargs):
         """Create mosaicjson from a set of GeoJSON Features.
 
         Attributes:
@@ -323,4 +322,4 @@ class MosaicJSON(BaseModel, validate_assignment=True):
             >>> MosaicJSON.from_features([{}, {}], 12, 14)
 
         """
-        return cls._create_mosaic(features, minzoom, maxzoom, **kwargs)
+        return cls._create_mosaic(features, minzoom=minzoom, maxzoom=maxzoom, **kwargs)
