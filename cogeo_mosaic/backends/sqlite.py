@@ -42,54 +42,9 @@ class SQLiteBackend(BaseBackend):
     _backend_name = "SQLite"
     _metadata_table: str = "mosaicjson_metadata"
 
-    def __attrs_post_init__(self):
-        """Post Init: parse path connect to Table.
-
-        A path looks like
-
-        sqlite:///{db_path}:{mosaic_name}
-
-        """
-        if not re.match(
-            r"^sqlite:///.+\:[a-zA-Z0-9\_\-\.]+$",
-            self.input,
-        ):
-            raise ValueError(f"Invalid SQLite path: {self.input}")
-
-        parsed = urlparse(self.input)
-        uri_path = parsed.path[1:]  # remove `/` on the left
-
-        self.mosaic_name = uri_path.split(":")[-1]
-        assert (
-            not self.mosaic_name == self._metadata_table
-        ), f"'{self._metadata_table}' is a reserved table name."
-
-        self.db_path = uri_path.replace(f":{self.mosaic_name}", "")
-
-        # When mosaic_def is not passed, we have to make sure the db exists
-        if not self.mosaic_def and not Path(self.db_path).exists():
-            raise MosaicNotFoundError(
-                f"SQLite database not found at path {self.db_path}."
-            )
-
-        self.db = sqlite3.connect(self.db_path, detect_types=sqlite3.PARSE_DECLTYPES)
-        self.db.row_factory = sqlite3.Row
-
-        # Here we make sure the mosaicJSON.name is the same
-        if self.mosaic_def and self.mosaic_def.name != self.mosaic_name:
-            warnings.warn("Updating 'mosaic.name' to match table name.")
-            self.mosaic_def.name = self.mosaic_name
-
-        logger.debug(f"Using SQLite backend: {self.db_path}")
-        super().__attrs_post_init__()
-
     def close(self):
         """Close SQLite connection."""
         self.db.close()
-
-    def __exit__(self, exc_type, exc_value, traceback):
-        """Support using with Context Managers."""
-        self.close()
 
     @cached(  # type: ignore
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
@@ -104,112 +59,25 @@ class SQLiteBackend(BaseBackend):
         meta["tiles"] = {}
         return MosaicJSON(**meta)
 
-    def write(self, overwrite: bool = False):
-        """Write mosaicjson document to an SQLite database.
+    def __exit__(self, exc_type, exc_value, traceback):
+        """Support using with Context Managers."""
+        self.close()
 
-        Args:
-            overwrite (bool): delete old mosaic items in the Table.
-
-        Raises:
-            MosaicExistsError: If mosaic already exists in the Table.
-
-        """
-        if self._mosaic_exists():
-            if not overwrite:
-                raise MosaicExistsError(
-                    f"'{self.mosaic_name}' Table already exists in {self.db_path}, use `overwrite=True`."
-                )
-            self.delete()
-
+    def _mosaic_exists(self) -> bool:
+        """Check if the mosaic Table already exists."""
         with self.db:
-            logger.debug(
-                f"Setting user_version to '{MOSAIC_JSON_VERSION}' in {self.db_path}."
-            )
-            self.db.execute(f"PRAGMA user_version = {MOSAIC_JSON_VERSION};")
+            count = self.db.execute(
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?;",
+                (self.mosaic_name,),
+            ).fetchone()
+        return count[0] == 1
 
-            logger.debug(f"Creating '{self.mosaic_name}' Table in {self.db_path}.")
-            self.db.execute(
-                f"""
-                    CREATE TABLE IF NOT EXISTS {self._metadata_table}
-                    (
-                        mosaicjson TEXT NOT NULL,
-                        name TEXT NOT NULL,
-                        description TEXT,
-                        version TEXT NOT NULL,
-                        attribution TEXT,
-                        minzoom INTEGER NOT NULL,
-                        maxzoom INTEGER NOT NULL,
-                        quadkey_zoom INTEGER,
-                        bounds JSON NOT NULL,
-                        center JSON,
-                        tilematrixset JSON,
-                        asset_type TEXT,
-                        asset_prefix TEXT,
-                        data_type TEXT,
-                        colormap JSON,
-                        layers JSON
-                    );
-                """
-            )
-            self.db.execute(
-                f"""
-                    CREATE TABLE "{self.mosaic_name}"
-                    (
-                        quadkey TEXT NOT NULL,
-                        assets JSON NOT NULL
-                    );
-                """
-            )
-
-            logger.debug(f"Adding items in '{self.mosaic_name}' Table.")
-            self.db.execute(
-                f"""
-                    INSERT INTO {self._metadata_table}
-                    (
-                        mosaicjson,
-                        name,
-                        description,
-                        version,
-                        attribution,
-                        minzoom,
-                        maxzoom,
-                        quadkey_zoom,
-                        bounds,
-                        center,
-                        tilematrixset,
-                        asset_type,
-                        asset_prefix,
-                        data_type,
-                        colormap,
-                        layers
-                    )
-                    VALUES
-                    (
-                        :mosaicjson,
-                        :name,
-                        :description,
-                        :version,
-                        :attribution,
-                        :minzoom,
-                        :maxzoom,
-                        :quadkey_zoom,
-                        :bounds,
-                        :center,
-                        :tilematrixset,
-                        :asset_type,
-                        :asset_prefix,
-                        :data_type,
-                        :colormap,
-                        :layers
-                    );
-                """,
-                self.mosaic_def.model_dump(exclude={"tiles"}),
-            )
-
-            self.db.executemany(
-                f'INSERT INTO "{self.mosaic_name}" (quadkey, assets) VALUES (?, ?);',
-                self.mosaic_def.tiles.items(),
-            )
+    def _fetch(self, quadkey: str) -> List:
+        with self.db:
+            row = self.db.execute(
+                f'SELECT assets FROM "{self.mosaic_name}" WHERE quadkey=?;', (quadkey,)
+            ).fetchone()
+            return row["assets"] if row else []
 
     def update(
         self,
@@ -326,6 +194,14 @@ class SQLiteBackend(BaseBackend):
 
         return assets
 
+    def _fetch_metadata(self) -> Dict:
+        with self.db:
+            row = self.db.execute(
+                f"SELECT * FROM {self._metadata_table} WHERE name=?;",
+                (self.mosaic_name,),
+            ).fetchone()
+            return dict(row) if row else {}
+
     @property
     def _quadkeys(self) -> List[str]:
         """Return the list of quadkey tiles."""
@@ -335,29 +211,153 @@ class SQLiteBackend(BaseBackend):
             ).fetchall()
         return [r["quadkey"] for r in rows]
 
-    def _fetch_metadata(self) -> Dict:
-        with self.db:
-            row = self.db.execute(
-                f"SELECT * FROM {self._metadata_table} WHERE name=?;",
-                (self.mosaic_name,),
-            ).fetchone()
-            return dict(row) if row else {}
+    def __attrs_post_init__(self):
+        """Post Init: parse path connect to Table.
 
-    def _fetch(self, quadkey: str) -> List:
-        with self.db:
-            row = self.db.execute(
-                f'SELECT assets FROM "{self.mosaic_name}" WHERE quadkey=?;', (quadkey,)
-            ).fetchone()
-            return row["assets"] if row else []
+        A path looks like
 
-    def _mosaic_exists(self) -> bool:
-        """Check if the mosaic Table already exists."""
+        sqlite:///{db_path}:{mosaic_name}
+
+        """
+        if not re.match(
+            r"^sqlite:///.+\:[a-zA-Z0-9\_\-\.]+$",
+            self.input,
+        ):
+            raise ValueError(f"Invalid SQLite path: {self.input}")
+
+        parsed = urlparse(self.input)
+        uri_path = parsed.path[1:]  # remove `/` on the left
+
+        self.mosaic_name = uri_path.split(":")[-1]
+        assert (
+            not self.mosaic_name == self._metadata_table
+        ), f"'{self._metadata_table}' is a reserved table name."
+
+        self.db_path = uri_path.replace(f":{self.mosaic_name}", "")
+
+        # When mosaic_def is not passed, we have to make sure the db exists
+        if not self.mosaic_def and not Path(self.db_path).exists():
+            raise MosaicNotFoundError(
+                f"SQLite database not found at path {self.db_path}."
+            )
+
+        self.db = sqlite3.connect(self.db_path, detect_types=sqlite3.PARSE_DECLTYPES)
+        self.db.row_factory = sqlite3.Row
+
+        # Here we make sure the mosaicJSON.name is the same
+        if self.mosaic_def and self.mosaic_def.name != self.mosaic_name:
+            warnings.warn("Updating 'mosaic.name' to match table name.")
+            self.mosaic_def.name = self.mosaic_name
+
+        logger.debug(f"Using SQLite backend: {self.db_path}")
+        super().__attrs_post_init__()
+
+    def write(self, overwrite: bool = False):
+        """Write mosaicjson document to an SQLite database.
+
+        Args:
+            overwrite (bool): delete old mosaic items in the Table.
+
+        Raises:
+            MosaicExistsError: If mosaic already exists in the Table.
+
+        """
+        if self._mosaic_exists():
+            if not overwrite:
+                raise MosaicExistsError(
+                    f"'{self.mosaic_name}' Table already exists in {self.db_path}, use `overwrite=True`."
+                )
+            self.delete()
+
         with self.db:
-            count = self.db.execute(
-                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?;",
-                (self.mosaic_name,),
-            ).fetchone()
-        return count[0] == 1
+            logger.debug(
+                f"Setting user_version to '{MOSAIC_JSON_VERSION}' in {self.db_path}."
+            )
+            self.db.execute(f"PRAGMA user_version = {MOSAIC_JSON_VERSION};")
+
+            logger.debug(f"Creating '{self.mosaic_name}' Table in {self.db_path}.")
+            self.db.execute(
+                f"""
+                    CREATE TABLE IF NOT EXISTS {self._metadata_table}
+                    (
+                        mosaicjson TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        description TEXT,
+                        version TEXT NOT NULL,
+                        attribution TEXT,
+                        minzoom INTEGER NOT NULL,
+                        maxzoom INTEGER NOT NULL,
+                        quadkey_zoom INTEGER,
+                        bounds JSON NOT NULL,
+                        center JSON,
+                        tilematrixset JSON,
+                        asset_type TEXT,
+                        asset_prefix TEXT,
+                        data_type TEXT,
+                        colormap JSON,
+                        layers JSON
+                    );
+                """
+            )
+            self.db.execute(
+                f"""
+                    CREATE TABLE "{self.mosaic_name}"
+                    (
+                        quadkey TEXT NOT NULL,
+                        assets JSON NOT NULL
+                    );
+                """
+            )
+
+            logger.debug(f"Adding items in '{self.mosaic_name}' Table.")
+            self.db.execute(
+                f"""
+                    INSERT INTO {self._metadata_table}
+                    (
+                        mosaicjson,
+                        name,
+                        description,
+                        version,
+                        attribution,
+                        minzoom,
+                        maxzoom,
+                        quadkey_zoom,
+                        bounds,
+                        center,
+                        tilematrixset,
+                        asset_type,
+                        asset_prefix,
+                        data_type,
+                        colormap,
+                        layers
+                    )
+                    VALUES
+                    (
+                        :mosaicjson,
+                        :name,
+                        :description,
+                        :version,
+                        :attribution,
+                        :minzoom,
+                        :maxzoom,
+                        :quadkey_zoom,
+                        :bounds,
+                        :center,
+                        :tilematrixset,
+                        :asset_type,
+                        :asset_prefix,
+                        :data_type,
+                        :colormap,
+                        :layers
+                    );
+                """,
+                self.mosaic_def.model_dump(exclude={"tiles"}),
+            )
+
+            self.db.executemany(
+                f'INSERT INTO "{self.mosaic_name}" (quadkey, assets) VALUES (?, ?);',
+                self.mosaic_def.tiles.items(),
+            )
 
     def delete(self):
         """Delete a mosaic."""
