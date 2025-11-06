@@ -267,28 +267,6 @@ class BaseBackend(BaseReader):
         """
         mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
 
-        # get parent
-        if tile.z > quadkey_zoom:
-            depth = tile.z - quadkey_zoom
-            for _ in range(depth):
-                tile = mosaic_tms.parent(tile)[0]
-
-            return [mosaic_tms.quadkey(*tile)]
-
-        # get child
-        elif tile.z < quadkey_zoom:
-            depth = quadkey_zoom - tile.z
-
-            tiles = [tile]
-            for _ in range(depth):
-                tiles = sum([mosaic_tms.children(t) for t in tiles], [])
-
-            tiles = list(filter(lambda t: t.z == quadkey_zoom, tiles))
-            return [mosaic_tms.quadkey(*tile) for tile in tiles]
-
-        else:
-            return [mosaic_tms.quadkey(*tile)]
-
     def tile(  # type: ignore
         self,
         x: int,
