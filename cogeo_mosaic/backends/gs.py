@@ -32,18 +32,6 @@ class GCSBackend(BaseBackend):
 
     _backend_name = "Google Cloud Storage"
 
-    def __attrs_post_init__(self):
-        """Post Init: parse path and create client."""
-        assert (
-            gcp_session is not None
-        ), "'google-cloud-storage' must be installed to use GCSBackend"
-
-        parsed = urlparse(self.input)
-        self.bucket = parsed.netloc
-        self.key = parsed.path.strip("/")
-        self.client = self.client or gcp_session()
-        super().__attrs_post_init__()
-
     def write(self, overwrite: bool = False, **kwargs: Any):
         """Write mosaicjson document to Google Cloud Storage."""
         if not overwrite and self._head_object(self.key, self.bucket):
@@ -56,20 +44,6 @@ class GCSBackend(BaseBackend):
             body = mosaic_doc.encode("utf-8")
 
         self._put_object(self.key, self.bucket, body, **kwargs)
-
-    @cached(  # type: ignore
-        TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
-        key=lambda self: hashkey(self.input),
-    )
-    def _read(self) -> MosaicJSON:  # type: ignore
-        """Get mosaicjson document."""
-        body = self._get_object(self.key, self.bucket)
-        self._file_byte_size = len(body)
-
-        if self.key.endswith(".gz"):
-            body = _decompress_gz(body)
-
-        return MosaicJSON(**json.loads(body))
 
     def _get_object(self, key: str, bucket: str) -> bytes:
         try:
@@ -101,3 +75,29 @@ class GCSBackend(BaseBackend):
             return blob.exists()
         except GoogleAuthError:
             return False
+
+    def __attrs_post_init__(self):
+        """Post Init: parse path and create client."""
+        assert (
+            gcp_session is not None
+        ), "'google-cloud-storage' must be installed to use GCSBackend"
+
+        parsed = urlparse(self.input)
+        self.bucket = parsed.netloc
+        self.key = parsed.path.strip("/")
+        self.client = self.client or gcp_session()
+        super().__attrs_post_init__()
+
+    @cached(  # type: ignore
+        TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
+        key=lambda self: hashkey(self.input),
+    )
+    def _read(self) -> MosaicJSON:  # type: ignore
+        """Get mosaicjson document."""
+        body = self._get_object(self.key, self.bucket)
+        self._file_byte_size = len(body)
+
+        if self.key.endswith(".gz"):
+            body = _decompress_gz(body)
+
+        return MosaicJSON(**json.loads(body))
