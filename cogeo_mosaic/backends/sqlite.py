@@ -101,7 +101,7 @@ class SQLiteBackend(BaseBackend):
         if not meta:
             raise MosaicNotFoundError(f"Mosaic not found in {self.input}")
 
-        meta["tiles"] = {}
+        meta["tiles"] = None
         return MosaicJSON(**meta)
 
     def write(self, overwrite: bool = False):
