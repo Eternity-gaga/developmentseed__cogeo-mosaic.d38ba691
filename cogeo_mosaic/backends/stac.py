@@ -226,9 +226,6 @@ def _fetch(  # noqa: C901
 
         # https://github.com/radiantearth/stac-api-spec/blob/master/api-spec.md#paging-extension
         if next_link_key:
-            links = list(
-                filter(lambda link: link["rel"] == next_link_key, results["links"])
-            )
             if not links:
                 break
             stac_query = query_from_link(links[0], stac_query)
