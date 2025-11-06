@@ -50,38 +50,28 @@ class SQLiteBackend(BaseBackend):
         sqlite:///{db_path}:{mosaic_name}
 
         """
-        if not re.match(
-            r"^sqlite:///.+\:[a-zA-Z0-9\_\-\.]+$",
-            self.input,
-        ):
-            raise ValueError(f"Invalid SQLite path: {self.input}")
-
         parsed = urlparse(self.input)
-        uri_path = parsed.path[1:]  # remove `/` on the left
+        if parsed.scheme != "sqlite":
+            raise ValueError(f"Invalid scheme '{parsed.scheme}', expected 'sqlite'.")
 
-        self.mosaic_name = uri_path.split(":")[-1]
-        assert (
-            not self.mosaic_name == self._metadata_table
-        ), f"'{self._metadata_table}' is a reserved table name."
-
-        self.db_path = uri_path.replace(f":{self.mosaic_name}", "")
-
-        # When mosaic_def is not passed, we have to make sure the db exists
-        if not self.mosaic_def and not Path(self.db_path).exists():
-            raise MosaicNotFoundError(
-                f"SQLite database not found at path {self.db_path}."
+        # The path is expected to be /{db_path}:{mosaic_name}
+        # Remove leading slash
+        path = parsed.path.lstrip("/")
+        if ":" not in path:
+            raise ValueError(
+                "Invalid path format, expected 'sqlite:///{db_path}:{mosaic_name}'"
             )
+        db_path, mosaic_name = path.split(":", 1)
+        if not db_path or not mosaic_name:
+            raise ValueError(
+                "Invalid path format, both db_path and mosaic_name must be provided"
+            )
+
+        self.db_path = db_path
+        self.mosaic_name = mosaic_name
 
         self.db = sqlite3.connect(self.db_path, detect_types=sqlite3.PARSE_DECLTYPES)
         self.db.row_factory = sqlite3.Row
-
-        # Here we make sure the mosaicJSON.name is the same
-        if self.mosaic_def and self.mosaic_def.name != self.mosaic_name:
-            warnings.warn("Updating 'mosaic.name' to match table name.")
-            self.mosaic_def.name = self.mosaic_name
-
-        logger.debug(f"Using SQLite backend: {self.db_path}")
-        super().__attrs_post_init__()
 
     def close(self):
         """Close SQLite connection."""
