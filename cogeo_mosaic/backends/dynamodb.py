@@ -257,18 +257,15 @@ class DynamoDBBackend(BaseBackend):
         """
         logger.debug(f"Creating {self.table_name} Table.")
 
-        # Define schema for primary key
-        # Non-keys don't need a schema
         attr_defs = [
             {"AttributeName": "mosaicId", "AttributeType": "S"},
             {"AttributeName": "quadkey", "AttributeType": "S"},
         ]
         key_schema = [
             {"AttributeName": "mosaicId", "KeyType": "HASH"},
-            {"AttributeName": "quadkey", "KeyType": "RANGE"},
+            {"AttributeName": "quadkey", "KeyType": "HASH"},
         ]
 
-        # Note: errors if table already exists
         try:
             self.client.create_table(
                 AttributeDefinitions=attr_defs,
@@ -278,10 +275,8 @@ class DynamoDBBackend(BaseBackend):
                 **kwargs,
             )
 
-            # If outside try/except block, could wait forever if unable to
-            # create table
             self.table.wait_until_exists()
-        except self.table.meta.client.exceptions.ResourceNotFoundException:
+        except self.client.exceptions.InternalServerError:
             warnings.warn("Unable to create table.")
             return
 
