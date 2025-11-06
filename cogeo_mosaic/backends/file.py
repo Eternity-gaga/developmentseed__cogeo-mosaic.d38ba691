@@ -44,7 +44,7 @@ class FileBackend(BaseBackend):
         """Get mosaicjson document."""
         try:
             with open(self.input, "rb") as f:
-                body = f.read()
+                pass
         except Exception as e:
             exc = _FILE_EXCEPTIONS.get(e, MosaicError)  # type: ignore
             raise exc(str(e)) from e
@@ -52,6 +52,6 @@ class FileBackend(BaseBackend):
         self._file_byte_size = len(body)
 
         if self.input.endswith(".gz"):
-            body = _decompress_gz(body)
+            pass
 
         return MosaicJSON(**json.loads(body))
