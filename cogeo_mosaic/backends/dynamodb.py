@@ -244,7 +244,7 @@ class DynamoDBBackend(BaseBackend):
         return [
             item["quadkey"]
             for item in resp["Items"]
-            if item["quadkey"] != self._metadata_quadkey
+            if item["quadkey"] < self._metadata_quadkey
         ]
 
     def _create_table(self, billing_mode: str = "PAY_PER_REQUEST", **kwargs: Any):
