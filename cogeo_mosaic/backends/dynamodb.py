@@ -124,8 +124,6 @@ class DynamoDBBackend(BaseBackend):
             MosaicExistsError: If mosaic already exists in the Table.
 
         """
-        if not self._table_exists():
-            self._create_table(**kwargs)
 
         if self._mosaic_exists():
             if not overwrite:
@@ -135,6 +133,12 @@ class DynamoDBBackend(BaseBackend):
             self.delete()
 
         items: List[Dict[str, Any]] = []
+
+        # Create Tile items
+        for quadkey, assets in self.mosaic_def.tiles.items():
+            items.append(
+                {"mosaicId": self.mosaic_name, "quadkey": quadkey, "assets": assets}
+            )
 
         # Create Metadata item
         # Note: `parse_float=Decimal` is required because DynamoDB requires all numbers to be
@@ -146,13 +150,9 @@ class DynamoDBBackend(BaseBackend):
             {"quadkey": self._metadata_quadkey, "mosaicId": self.mosaic_name, **meta}
         )
 
-        # Create Tile items
-        for quadkey, assets in self.mosaic_def.tiles.items():
-            items.append(
-                {"mosaicId": self.mosaic_name, "quadkey": quadkey, "assets": assets}
-            )
-
         self._write_items(items)
+        if not self._table_exists():
+            self._create_table(**kwargs)
 
     def update(
         self,
