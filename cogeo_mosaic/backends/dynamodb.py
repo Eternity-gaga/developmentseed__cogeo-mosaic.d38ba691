@@ -65,12 +65,6 @@ class DynamoDBBackend(BaseBackend):
 
         logger.debug(f"Using DynamoDB backend: {self.input}")
 
-        if not re.match(
-            r"^dynamodb://([a-z]{2}\-[a-z]+\-[0-9])?\/[a-zA-Z0-9\_\-\.]+\:[a-zA-Z0-9\_\-\.]+$",
-            self.input,
-        ):
-            raise ValueError(f"Invalid DynamoDB path: {self.input}")
-
         parsed = urlparse(self.input)
 
         mosaic_info = parsed.path.lstrip("/").split(":")
