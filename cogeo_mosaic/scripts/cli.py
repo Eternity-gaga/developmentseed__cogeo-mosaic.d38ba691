@@ -370,9 +370,9 @@ def to_geojson(input, collect):
             }
 
             if collect:
-                features.append(feature)
-            else:
                 click.echo(json.dumps(feature))
+            else:
+                features.append(feature)
 
         if collect and features:
             click.echo(
