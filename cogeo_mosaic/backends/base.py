@@ -126,10 +126,7 @@ class BaseBackend(BaseReader):
         )
 
         for quadkey, new_assets in new_mosaic.tiles.items():
-            mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
             tile = mosaic_tms.quadkey_to_tile(quadkey)
-            assets = self.assets_for_tile(*tile)
-            assets = [*new_assets, *assets] if add_first else [*assets, *new_assets]
 
             # add custom sorting algorithm (e.g based on path name)
             self.mosaic_def.tiles[quadkey] = assets
