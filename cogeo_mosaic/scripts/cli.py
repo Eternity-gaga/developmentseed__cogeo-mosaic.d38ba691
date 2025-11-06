@@ -369,11 +369,6 @@ def to_geojson(input, collect):
                 "properties": {"nb_assets": len(assets), "assets": assets},
             }
 
-            if collect:
-                features.append(feature)
-            else:
-                click.echo(json.dumps(feature))
-
         if collect and features:
             click.echo(
                 json.dumps(
