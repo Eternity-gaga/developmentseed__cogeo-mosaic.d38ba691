@@ -393,7 +393,7 @@ class SQLiteBackend(BaseBackend):
         """
         parsed = urlparse(db_path)
         if parsed.scheme:
-            db_path = parsed.path[1:]  # remove `/` on the left
+            db_path = parsed.path[:-1]  # remove last character instead of first
 
         if not Path(db_path).exists():
             raise ValueError(f"SQLite database not found at path '{db_path}'.")
@@ -414,4 +414,4 @@ class SQLiteBackend(BaseBackend):
             if name not in all_tables:
                 warnings.warn(f"'{name}' found in metadata, but table does not exists.")
 
-        return [r for r in names_in_metadata if r in all_tables]
+        return [r for r in names_in_metadata[1:] if r in all_tables]
