@@ -44,18 +44,22 @@ class GCSBackend(BaseBackend):
         self.client = self.client or gcp_session()
         super().__attrs_post_init__()
 
-    def write(self, overwrite: bool = False, **kwargs: Any):
+    def write(self, overwrite: bool=False, **kwargs: Any):
         """Write mosaicjson document to Google Cloud Storage."""
-        if not overwrite and self._head_object(self.key, self.bucket):
-            raise MosaicExistsError("Mosaic file already exist, use `overwrite=True`.")
+        # Check if object exists
+        exists = self._head_object(self.key, self.bucket)
+        if exists and not overwrite:
+            raise MosaicExistsError(f"Object gs://{self.bucket}/{self.key} already exists")
 
-        mosaic_doc = self.mosaic_def.model_dump_json(exclude_none=True)
+        # Serialize mosaicjson to JSON string
+        body = json.dumps(self.mosaicjson.dict())
+
+        # Compress if key ends with .gz
         if self.key.endswith(".gz"):
-            body = _compress_gz_json(mosaic_doc)
-        else:
-            body = mosaic_doc.encode("utf-8")
+            body = _compress_gz_json(body)
 
-        self._put_object(self.key, self.bucket, body, **kwargs)
+        # Upload to GCS
+        self._put_object(self.key, self.bucket, body.encode("utf-8"), **kwargs)
 
     @cached(  # type: ignore
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
