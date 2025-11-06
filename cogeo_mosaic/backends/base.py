@@ -191,43 +191,41 @@ class BaseBackend(BaseReader):
 
         return self.get_assets(tile.x, tile.y, tile.z)
 
-    def assets_for_bbox(
-        self,
-        xmin: float,
-        ymin: float,
-        xmax: float,
-        ymax: float,
-        coord_crs: Optional[CRS] = WGS84_CRS,
-    ) -> List[str]:
+    def assets_for_bbox(self, xmin: float, ymin: float, xmax: float, ymax:
+        float, coord_crs: Optional[CRS]=WGS84_CRS) ->List[str]:
         """Retrieve assets for bbox."""
+        if coord_crs is None:
+            coord_crs = WGS84_CRS
+
         mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
+        mosaic_crs = mosaic_tms.rasterio_geographic_crs
 
-        # If coord_crs is not the same as the mosaic's geographic CRS
-        # we reproject the bounding box
-        if coord_crs != mosaic_tms.rasterio_geographic_crs:
-            xmin, ymin, xmax, ymax = transform_bounds(
-                coord_crs,
-                mosaic_tms.rasterio_geographic_crs,
-                xmin,
-                ymin,
-                xmax,
-                ymax,
-            )
+        # Transform bbox to mosaic CRS if needed
+        if coord_crs != mosaic_crs:
+            xmin, ymin, xmax, ymax = transform_bounds(coord_crs, mosaic_crs, xmin, ymin, xmax, ymax, densify_pts=21)
 
-        tl_tile = mosaic_tms.tile(xmin, ymax, self.quadkey_zoom)
-        br_tile = mosaic_tms.tile(xmax, ymin, self.quadkey_zoom)
+        # Get tile indices covering the bbox at quadkey_zoom
+        quadkey_zoom = self.quadkey_zoom
 
-        tiles = [
-            (x, y, self.quadkey_zoom)
-            for x in range(tl_tile.x, br_tile.x + 1)
-            for y in range(tl_tile.y, br_tile.y + 1)
-        ]
+        # Get tile for min corner
+        tile_min = mosaic_tms.tile(xmin, ymin, quadkey_zoom)
+        # Get tile for max corner
+        tile_max = mosaic_tms.tile(xmax, ymax, quadkey_zoom)
 
-        return list(
-            dict.fromkeys(
-                itertools.chain.from_iterable([self.get_assets(*t) for t in tiles])
-            )
-        )
+        assets = []
+        for x in range(tile_min.x, tile_max.x + 1):
+            for y in range(tile_min.y, tile_max.y + 1):
+                assets.extend(self.get_assets(x, y, quadkey_zoom))
+
+        # Remove duplicates while preserving order
+        seen = set()
+        unique_assets = []
+        for asset in assets:
+            if asset not in seen:
+                seen.add(asset)
+                unique_assets.append(asset)
+
+        return unique_assets
 
     @cached(  # type: ignore
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
