@@ -221,18 +221,10 @@ class DynamoDBBackend(BaseBackend):
     )
     def get_assets(self, x: int, y: int, z: int) -> List[str]:
         """Find assets."""
-        quadkeys = self.find_quadkeys(Tile(x=x, y=y, z=z), self.quadkey_zoom)
-        assets = list(
-            dict.fromkeys(
-                itertools.chain.from_iterable(
-                    [self._fetch_dynamodb(qk).get("assets", []) for qk in quadkeys]
-                )
-            )
-        )
-        if self.mosaic_def.asset_prefix:
-            assets = [self.mosaic_def.asset_prefix + asset for asset in assets]
-
-        return assets
+        mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
+        quadkey = mosaic_tms.tile_to_quadkey(Tile(x=x, y=y, z=z))
+        item = self._fetch_dynamodb(quadkey)
+        return item.get("assets", [])
 
     @property
     def _quadkeys(self) -> List[str]:
