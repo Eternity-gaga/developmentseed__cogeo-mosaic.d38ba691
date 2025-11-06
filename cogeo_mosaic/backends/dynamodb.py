@@ -61,29 +61,35 @@ class DynamoDBBackend(BaseBackend):
         dynamodb:///{table_name}:{mosaic_name}
 
         """
-        assert boto3 is not None, "'boto3' must be installed to use DynamoDBBackend"
-
-        logger.debug(f"Using DynamoDB backend: {self.input}")
-
-        if not re.match(
-            r"^dynamodb://([a-z]{2}\-[a-z]+\-[0-9])?\/[a-zA-Z0-9\_\-\.]+\:[a-zA-Z0-9\_\-\.]+$",
-            self.input,
-        ):
-            raise ValueError(f"Invalid DynamoDB path: {self.input}")
+        if not hasattr(self, "input") or not self.input:
+            raise ValueError("Missing 'input' attribute for DynamoDBBackend")
 
         parsed = urlparse(self.input)
+        if parsed.scheme != "dynamodb":
+            raise ValueError(f"Invalid scheme '{parsed.scheme}', expected 'dynamodb'")
 
-        mosaic_info = parsed.path.lstrip("/").split(":")
-        self.table_name = mosaic_info[0]
-        self.mosaic_name = mosaic_info[1]
+        # Extract region and path
+        region = parsed.netloc or self.region
+        path = parsed.path.lstrip("/")
 
-        logger.debug(f"Table: {self.table_name}")
-        logger.debug(f"Mosaic: {self.mosaic_name}")
+        # path should be "{table_name}:{mosaic_name}"
+        if ":" not in path:
+            raise ValueError(
+                f"Invalid path '{path}', expected format 'table_name:mosaic_name'"
+            )
+        table_name, mosaic_name = path.split(":", 1)
 
-        self.region = parsed.netloc or self.region
-        self.client = self.client or boto3.resource("dynamodb", region_name=self.region)
+        self.region = region
+        self.table_name = table_name
+        self.mosaic_name = mosaic_name
+
+        if self.client is None:
+            if boto3 is None:
+                raise ImportError("boto3 is required for DynamoDBBackend")
+            self.client = boto3.resource("dynamodb", region_name=self.region)
+
+        # boto3 resource DynamoDB Table object
         self.table = self.client.Table(self.table_name)
-        super().__attrs_post_init__()
 
     @cached(  # type: ignore
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
