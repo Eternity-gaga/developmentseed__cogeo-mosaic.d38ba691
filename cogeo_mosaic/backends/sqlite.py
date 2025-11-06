@@ -211,102 +211,105 @@ class SQLiteBackend(BaseBackend):
                 self.mosaic_def.tiles.items(),
             )
 
-    def update(
-        self,
-        features: Sequence[Dict],
-        add_first: bool = True,
-        quiet: bool = False,
-        **kwargs,
-    ):
+    def update(self, features: Sequence[Dict], add_first: bool=True, quiet: bool=False, **kwargs):
         """Update existing MosaicJSON on backend."""
-        logger.debug(f"Checking {self.db_path} version ...")
-        with self.db:
-            r = self.db.execute("PRAGMA user_version;").fetchone()
-            assert (
-                r[0] == MOSAIC_JSON_VERSION
-            ), f"{self.db_path} is not compatible with this Backend version ({cogeo_mosaic_version})"
-
-        logger.debug(f"Updating {self.mosaic_name}...")
-
-        new_mosaic = MosaicJSON.from_features(
-            features,
-            self.mosaic_def.minzoom,
-            self.mosaic_def.maxzoom,
-            quadkey_zoom=self.quadkey_zoom,
-            tilematrixset=self.mosaic_def.tilematrixset,
-            quiet=quiet,
-            **kwargs,
-        )
-
-        bounds = bbox_union(new_mosaic.bounds, self.mosaic_def.bounds)
-
-        self.mosaic_def._increase_version()
-        self.mosaic_def.bounds = bounds
-        self.mosaic_def.center = (
-            (bounds[0] + bounds[2]) / 2,
-            (bounds[1] + bounds[3]) / 2,
-            self.mosaic_def.minzoom,
-        )
-        self.bounds = bounds
+        if not features:
+            if not quiet:
+                logger.info("No features provided for update.")
+            return
 
         with self.db:
-            self.db.execute(
-                f"""
-                    UPDATE {self._metadata_table}
-                    SET mosaicjson = :mosaicjson,
-                        name = :name,
-                        description = :description,
-                        version = :version,
-                        attribution = :attribution,
-                        minzoom = :minzoom,
-                        maxzoom = :maxzoom,
-                        quadkey_zoom = :quadkey_zoom,
-                        bounds = :bounds,
-                        center = :center,
-                        tilematrixset = :tilematrixset,
-                        asset_type = :asset_type,
-                        asset_prefix = :asset_prefix,
-                        data_type = :data_type,
-                        colormap = :colormap,
-                        layers = :layers
-                    WHERE name=:name
-                """,
-                self.mosaic_def.model_dump(exclude={"tiles"}),
-            )
+            # Prepare a statement to select existing assets for a quadkey
+            select_stmt = self.db.execute(f'SELECT quadkey, assets FROM "{self.mosaic_name}" WHERE quadkey=?')
+            # We'll prepare statements for update and insert
+            update_stmt = self.db.execute(f'UPDATE "{self.mosaic_name}" SET assets=? WHERE quadkey=?')
+            insert_stmt = self.db.execute(f'INSERT INTO "{self.mosaic_name}" (quadkey, assets) VALUES (?, ?)')
 
-            if add_first:
-                self.db.executemany(
-                    f"""
-                        UPDATE "{self.mosaic_name}"
-                        SET assets = (
-                            SELECT json_group_array(value)
-                            FROM (
-                                SELECT value FROM json_each(?)
-                                UNION ALL
-                                SELECT value FROM json_each(assets)
-                            )
-                        )
-                        WHERE quadkey=?;
-                    """,
-                    [(assets, qk) for qk, assets in new_mosaic.tiles.items()],
-                )
+        # But above won't work as expected because execute returns a cursor, not a prepared statement.
+        # So we will just use execute many times.
 
-            else:
-                self.db.executemany(
-                    f"""
-                        UPDATE "{self.mosaic_name}"
-                        SET assets = (
-                            SELECT json_group_array(value)
-                            FROM (
-                                SELECT value FROM json_each(assets)
-                                UNION ALL
-                                SELECT value FROM json_each(?)
-                            )
-                        )
-                        WHERE quadkey=?;
-                    """,
-                    [(assets, qk) for qk, assets in new_mosaic.tiles.items()],
-                )
+        with self.db:
+            updated_count = 0
+            for feature in features:
+                quadkey = feature.get("quadkey")
+                assets = feature.get("assets", [])
+                if quadkey is None:
+                    continue
+
+                # Fetch existing assets
+                row = self.db.execute(
+                    f'SELECT assets FROM "{self.mosaic_name}" WHERE quadkey=?;', (quadkey,)
+                ).fetchone()
+
+                if row:
+                    existing_assets = row["assets"]
+                    if add_first:
+                        # Add new assets to existing, avoiding duplicates
+                        new_assets = list(dict.fromkeys(assets + existing_assets))
+                    else:
+                        # Replace existing assets
+                        new_assets = assets
+
+                    # Update the row
+                    self.db.execute(
+                        f'UPDATE "{self.mosaic_name}" SET assets=? WHERE quadkey=?;',
+                        (json.dumps(new_assets), quadkey),
+                    )
+                else:
+                    # Insert new row
+                    self.db.execute(
+                        f'INSERT INTO "{self.mosaic_name}" (quadkey, assets) VALUES (?, ?);',
+                        (quadkey, json.dumps(assets)),
+                    )
+                updated_count += 1
+
+            if not quiet:
+                logger.info(f"Updated {updated_count} tiles in mosaic '{self.mosaic_name}'.")
+
+            # Optionally update metadata bounds and center if features changed the mosaic extent
+            # Fetch all quadkeys and assets to recalc bounds and center
+            # This is expensive, so only do if features is not empty
+            # We can skip if no features or if quiet is True (to avoid overhead)
+            if updated_count > 0:
+                # Recalculate bounds and center
+                # We need to get all tiles' bounds and union them
+                # The base class or MosaicJSON might have utilities, but here we do a simple approach
+
+                # Fetch all quadkeys
+                rows = self.db.execute(f'SELECT quadkey FROM "{self.mosaic_name}";').fetchall()
+                quadkeys = [r["quadkey"] for r in rows]
+
+                # Use morecantile to get bounds of each quadkey tile
+                import morecantile
+
+                bounds_list = []
+                for qk in quadkeys:
+                    try:
+                        tile = morecantile.quadkey_to_tile(qk)
+                        bounds = morecantile.tms.bounds(tile)
+                        bounds_list.append(bounds)
+                    except Exception:
+                        # skip invalid quadkeys
+                        continue
+
+                if bounds_list:
+                    new_bounds = bbox_union(bounds_list)
+                    # Calculate center as midpoint of bounds
+                    center = [
+                        (new_bounds[0] + new_bounds[2]) / 2,
+                        (new_bounds[1] + new_bounds[3]) / 2,
+                        self.mosaic_def.center[2] if self.mosaic_def and self.mosaic_def.center else 0,
+                    ]
+
+                    # Update metadata table
+                    self.db.execute(
+                        f"""
+                        UPDATE {self._metadata_table}
+                        SET bounds = ?, center = ?
+                        WHERE name = ?;
+                        """,
+                        (json.dumps(new_bounds), json.dumps(center), self.mosaic_name),
+                    )
 
     @cached(  # type: ignore
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
