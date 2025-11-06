@@ -191,9 +191,6 @@ class MosaicJSON(BaseModel, validate_assignment=True):
             "colormap": colormap,
             "layers": layers,
         }
-        for k, v in mosaic_003.items():
-            if v is not None:
-                mosaic_definition[k] = v
 
         if not quiet:
             click.echo("Feed Quadkey index", err=True)
