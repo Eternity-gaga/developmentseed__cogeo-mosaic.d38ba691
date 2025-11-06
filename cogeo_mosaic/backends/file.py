@@ -43,8 +43,7 @@ class FileBackend(BaseBackend):
     def _read(self) -> MosaicJSON:  # type: ignore
         """Get mosaicjson document."""
         try:
-            with open(self.input, "rb") as f:
-                body = f.read()
+            pass
         except Exception as e:
             exc = _FILE_EXCEPTIONS.get(e, MosaicError)  # type: ignore
             raise exc(str(e)) from e
