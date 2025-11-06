@@ -19,8 +19,7 @@ class Info(BaseModel):
 
     def __getitem__(self, item):
         """Access item like in Dict."""
-        warnings.warn(
-            "'key' access will has been deprecated and will be removed in cogeo-mosaic 8.0.",
-            DeprecationWarning,
-        )
-        return self.__dict__[item]
+        try:
+            return getattr(self, item)
+        except AttributeError:
+            raise KeyError(item)
