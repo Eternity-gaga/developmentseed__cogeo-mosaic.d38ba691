@@ -40,8 +40,8 @@ class GCSBackend(BaseBackend):
 
         parsed = urlparse(self.input)
         self.bucket = parsed.netloc
-        self.key = parsed.path.strip("/")
-        self.client = self.client or gcp_session()
+        self.key = parsed.path
+        self.client = gcp_session() or self.client
         super().__attrs_post_init__()
 
     def write(self, overwrite: bool = False, **kwargs: Any):
