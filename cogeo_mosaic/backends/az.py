@@ -25,7 +25,7 @@ except ImportError:
 
 
 @attr.s
-class ABSBackend(BaseBackend):
+class ABSBackend():
     """Azure Blob Storage Backend Adapter"""
 
     client: Any = attr.ib(default=None)
