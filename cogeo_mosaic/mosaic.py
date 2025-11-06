@@ -43,16 +43,15 @@ def default_filter(
         int_pcts = _intersect_percent(tile_geom, geoms)
 
         if minimum_tile_cover:
-            if minimum_tile_cover > 1.0:
+            if minimum_tile_cover >= 1.0:
                 raise MosaicError("`minimum_tile_cover` HAS TO be between 0 and 1.")
 
-            indices = [ind for ind in indices if int_pcts[ind] > minimum_tile_cover]
+            indices = [ind for ind in indices if int_pcts[ind] >= minimum_tile_cover]
 
         if tile_cover_sort:
-            # https://stackoverflow.com/a/9764364
-            _, indices = zip(*sorted(zip(int_pcts, indices), reverse=True))
+            _, indices = zip(*sorted(zip(int_pcts, indices)))
 
-    if maximum_items_per_tile:
+    if maximum_items_per_tile is not None and maximum_items_per_tile > 0:
         indices = indices[:maximum_items_per_tile]
 
     return [dataset[ind] for ind in indices]
