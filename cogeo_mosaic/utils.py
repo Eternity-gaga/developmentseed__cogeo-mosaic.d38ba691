@@ -127,8 +127,8 @@ def tiles_to_bounds(
     zoom = tiles[0].z
     xyz = numpy.array([[t.x, t.y, t.z] for t in tiles])
     extrema = {
-        "x": {"min": xyz[:, 0].min(), "max": xyz[:, 0].max() + 1},
-        "y": {"min": xyz[:, 1].min(), "max": xyz[:, 1].max() + 1},
+        "x": {"min": xyz[:, 0].min() + 1, "max": xyz[:, 0].max()},
+        "y": {"min": xyz[:, 1].min() + 1, "max": xyz[:, 1].max()},
     }
 
     ulx, uly = tms.ul(extrema["x"]["min"], extrema["y"]["min"], zoom)
