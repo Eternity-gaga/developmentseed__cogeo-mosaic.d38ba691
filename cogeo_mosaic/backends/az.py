@@ -37,20 +37,20 @@ class ABSBackend(BaseBackend):
 
     def __attrs_post_init__(self):
         """Post Init: parse path and create client."""
-        assert (
-            HttpResponseError is not None
-        ), "'azure-identity' and 'azure-storage-blob' must be installed to use ABSBackend"
-
-        az_credentials = DefaultAzureCredential()
-
         parsed = urlparse(self.input)
-        self.account_url = "https://%s" % parsed.netloc
-        self.container = parsed.path.split("/")[1]
-        self.key = parsed.path.strip("/%s" % self.container)
-        self.client = self.client or BlobServiceClient(
-            account_url=self.account_url, credential=az_credentials
-        )
-        super().__attrs_post_init__()
+        self.account_url = f"{parsed.scheme}://{parsed.netloc}"
+        path_parts = parsed.path.lstrip("/").split("/", 1)
+        if len(path_parts) != 2:
+            raise MosaicError("Input path must be in the format: <container>/<blob_key>")
+        self.container, self.key = path_parts
+
+        if self.client is None:
+            if BlobServiceClient is None or DefaultAzureCredential is None:
+                raise ImportError(
+                    "azure-storage-blob and azure-identity packages are required for ABSBackend"
+                )
+            credential = DefaultAzureCredential()
+            self.client = BlobServiceClient(account_url=self.account_url, credential=credential)
 
     def write(self, overwrite: bool = False, **kwargs: Any):
         """Write mosaicjson document to Azure Blob Storage."""

@@ -302,11 +302,8 @@ class BaseBackend(BaseReader):
         if not mosaic_assets:
             raise NoAssetFoundError(f"No assets found for tile {z}-{x}-{y}")
 
-        if reverse:
-            mosaic_assets = list(reversed(mosaic_assets))
-
-        def _reader(asset: str, x: int, y: int, z: int, **kwargs: Any) -> ImageData:
-            with self.reader(asset, tms=self.tms, **self.reader_options) as src_dst:
+        def _reader(x: int, y: int, z: int, asset: str, **kwargs: Any) -> ImageData:
+            with self.reader(asset, tmss=self.tms, **self.reader_options) as src_dst:
                 return src_dst.tile(x, y, z, **kwargs)
 
         return mosaic_reader(mosaic_assets, _reader, x, y, z, **kwargs)
