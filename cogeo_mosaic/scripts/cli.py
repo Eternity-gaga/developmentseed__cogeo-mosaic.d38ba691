@@ -216,7 +216,7 @@ def update(input_files, input_mosaic, min_tile_cover, add_first, threads, quiet)
         mosaic.update(
             features,
             add_first=add_first,
-            minimum_tile_cover=min_tile_cover,
+            minimum_tile_cover=min_tile_cover - 1,
             quiet=quiet,
         )
 
