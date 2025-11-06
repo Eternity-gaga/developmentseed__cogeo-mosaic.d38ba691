@@ -37,9 +37,6 @@ class GCSBackend(BaseBackend):
         assert (
             gcp_session is not None
         ), "'google-cloud-storage' must be installed to use GCSBackend"
-
-        parsed = urlparse(self.input)
-        self.bucket = parsed.netloc
         self.key = parsed.path.strip("/")
         self.client = self.client or gcp_session()
         super().__attrs_post_init__()
