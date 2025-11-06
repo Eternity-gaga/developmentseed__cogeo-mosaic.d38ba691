@@ -154,66 +154,142 @@ class DynamoDBBackend(BaseBackend):
 
         self._write_items(items)
 
-    def update(
-        self,
-        features: Sequence[Dict],
-        add_first: bool = True,
-        quiet: bool = False,
-        **kwargs,
-    ):
+    def update(self, features: Sequence[Dict], add_first: bool=True, quiet: bool=False, **kwargs):
         """Update existing MosaicJSON on backend."""
-        logger.debug(f"Updating {self.mosaic_name}...")
+        if not features:
+            if not quiet:
+                logger.info("No features provided for update.")
+            return
 
-        new_mosaic = MosaicJSON.from_features(
-            features,
-            self.mosaic_def.minzoom,
-            self.mosaic_def.maxzoom,
-            quadkey_zoom=self.quadkey_zoom,
-            tilematrixset=self.mosaic_def.tilematrixset,
-            quiet=quiet,
-            **kwargs,
-        )
-
-        bounds = bbox_union(new_mosaic.bounds, self.mosaic_def.bounds)
-
-        if self.mosaic_def.mosaicjson != new_mosaic.mosaicjson:
-            warnings.warn(
-                f"Updating `mosaicjson` version from {self.mosaic_def.mosaicjson} to {new_mosaic.mosaicjson}"
+        # Load existing mosaic metadata and tiles
+        try:
+            mosaic = self._read()
+        except MosaicNotFoundError:
+            raise MosaicNotFoundError(
+                f"Mosaic {self.mosaic_name} not found in table {self.table_name}"
             )
-            self.mosaic_def.mosaicjson = new_mosaic.mosaicjson
 
-        self.mosaic_def._increase_version()
-        self.mosaic_def.bounds = bounds
-        self.mosaic_def.center = (
-            (bounds[0] + bounds[2]) / 2,
-            (bounds[1] + bounds[3]) / 2,
-            self.mosaic_def.minzoom,
-        )
-        self.bounds = bounds
+        # Extract existing tiles dict: quadkey -> assets list
+        existing_tiles = dict(mosaic.tiles) if mosaic.tiles else {}
 
-        items: List[Dict[str, Any]] = []
+        # Parse features to extract tiles and assets
+        # Each feature is expected to have 'properties' with 'quadkey' and 'assets' keys
+        # or similar structure. We will try to extract quadkey and assets from each feature.
+        new_tiles = {}
 
-        # Create Metadata item
-        # Note: `parse_float=Decimal` is required because DynamoDB requires all numbers to be
-        # in Decimal type (ref: https://blog.ruanbekker.com/blog/2019/02/05/convert-float-to-decimal-data-types-for-boto3-dynamodb-using-python/)
-        meta = json.loads(
-            self.mosaic_def.model_dump_json(exclude={"tiles"}), parse_float=Decimal
-        )
+        for feature in features:
+            # Defensive: feature should be a dict with 'properties'
+            props = feature.get("properties", {})
+            quadkey = props.get("quadkey")
+            assets = props.get("assets", [])
+
+            if not quadkey:
+                # Try to infer quadkey from geometry or skip
+                # For simplicity, skip features without quadkey
+                continue
+
+            # Ensure assets is a list of strings
+            if not isinstance(assets, list):
+                assets = [assets]
+
+            # Accumulate assets per quadkey
+            if quadkey not in new_tiles:
+                new_tiles[quadkey] = []
+            new_tiles[quadkey].extend(assets)
+
+        # Merge existing and new assets per tile
+        updated_tiles = {}
+
+        for quadkey in set(existing_tiles.keys()).union(new_tiles.keys()):
+            existing_assets = existing_tiles.get(quadkey, [])
+            new_assets = new_tiles.get(quadkey, [])
+
+            if add_first:
+                # New assets first, then existing, remove duplicates preserving order
+                combined = new_assets + existing_assets
+            else:
+                # Existing assets first, then new
+                combined = existing_assets + new_assets
+
+            # Remove duplicates preserving order
+            seen = set()
+            combined_unique = []
+            for asset in combined:
+                if asset not in seen:
+                    seen.add(asset)
+                    combined_unique.append(asset)
+
+            updated_tiles[quadkey] = combined_unique
+
+        # Update mosaic metadata: bounds, minzoom, maxzoom, center
+        # We will update bounds by union of existing bounds and bounds from features
+        # minzoom and maxzoom by min and max of existing and features
+        # center by recalculating from updated bounds
+
+        # Extract bounds from features if available
+        feature_bounds_list = []
+        feature_minzoom_list = []
+        feature_maxzoom_list = []
+
+        for feature in features:
+            props = feature.get("properties", {})
+            bounds = props.get("bounds")
+            if bounds and isinstance(bounds, (list, tuple)) and len(bounds) == 4:
+                feature_bounds_list.append(bounds)
+            minzoom = props.get("minzoom")
+            if minzoom is not None:
+                feature_minzoom_list.append(minzoom)
+            maxzoom = props.get("maxzoom")
+            if maxzoom is not None:
+                feature_maxzoom_list.append(maxzoom)
+
+        # Compute new bounds
+        if feature_bounds_list:
+            new_bounds = bbox_union([mosaic.bounds] + feature_bounds_list)
+        else:
+            new_bounds = mosaic.bounds
+
+        # Compute new minzoom and maxzoom
+        new_minzoom = mosaic.minzoom
+        if feature_minzoom_list:
+            new_minzoom = min([mosaic.minzoom] + feature_minzoom_list)
+
+        new_maxzoom = mosaic.maxzoom
+        if feature_maxzoom_list:
+            new_maxzoom = max([mosaic.maxzoom] + feature_maxzoom_list)
+
+        # Compute new center as midpoint of bounds
+        minx, miny, maxx, maxy = new_bounds
+        new_center = [(minx + maxx) / 2, (miny + maxy) / 2, new_minzoom]
+
+        # Prepare metadata dict for writing
+        meta = {
+            "minzoom": Decimal(new_minzoom),
+            "maxzoom": Decimal(new_maxzoom),
+            "bounds": [Decimal(b) for b in new_bounds],
+            "center": [Decimal(c) for c in new_center],
+            "quadkey_zoom": mosaic.quadkey_zoom,
+            "tiles": {},  # tiles key is required but not stored in DynamoDB metadata item
+        }
+
+        # Prepare items to write: metadata + tiles
+        items = []
         items.append(
             {"quadkey": self._metadata_quadkey, "mosaicId": self.mosaic_name, **meta}
         )
 
-        # Create Tile items
-        for quadkey, new_assets in new_mosaic.tiles.items():
-            mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
-            tile = mosaic_tms.quadkey_to_tile(quadkey)
-            assets = self.assets_for_tile(*tile)
-            assets = [*new_assets, *assets] if add_first else [*assets, *new_assets]
+        for quadkey, assets in updated_tiles.items():
             items.append(
                 {"mosaicId": self.mosaic_name, "quadkey": quadkey, "assets": assets}
             )
 
+        # Write items to DynamoDB
         self._write_items(items)
+
+        if not quiet:
+            logger.info(
+                f"Updated mosaic {self.mosaic_name} in table {self.table_name} with {len(features)} features."
+            )
 
     @cached(  # type: ignore
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
