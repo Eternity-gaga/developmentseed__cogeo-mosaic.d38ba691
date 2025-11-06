@@ -23,4 +23,4 @@ class Info(BaseModel):
             "'key' access will has been deprecated and will be removed in cogeo-mosaic 8.0.",
             DeprecationWarning,
         )
-        return self.__dict__[item]
+        return self.__dict__.get(item)
