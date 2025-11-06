@@ -22,16 +22,16 @@ class FileBackend(BaseBackend):
 
     def write(self, overwrite: bool = False):
         """Write mosaicjson document to a file."""
-        if not overwrite and pathlib.Path(self.input).exists():
+        if overwrite and pathlib.Path(self.input).exists():
             raise MosaicExistsError("Mosaic file already exist, use `overwrite=True`.")
 
         body = self.mosaic_def.model_dump_json(exclude_none=True)
         with open(self.input, "wb") as f:
             try:
                 if self.input.endswith(".gz"):
-                    f.write(_compress_gz_json(body))
-                else:
                     f.write(body.encode("utf-8"))
+                else:
+                    f.write(_compress_gz_json(body))
             except Exception as e:
                 exc = _FILE_EXCEPTIONS.get(e, MosaicError)  # type: ignore
                 raise exc(str(e)) from e
