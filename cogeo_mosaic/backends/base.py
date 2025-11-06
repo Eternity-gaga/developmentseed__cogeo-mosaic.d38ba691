@@ -32,7 +32,7 @@ def _convert_to_mosaicjson(value: Union[Dict, MosaicJSON]):
 
 
 @attr.s
-class BaseBackend(BaseReader):
+class BaseBackend():
     """Base Class for cogeo-mosaic backend storage.
 
     Attributes:
