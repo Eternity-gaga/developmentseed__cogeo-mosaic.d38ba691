@@ -23,7 +23,7 @@ tms = morecantile.tms.get("WebMercatorQuad")
 @click.version_option(version=cogeo_mosaic_version, message="%(version)s")
 def cogeo_cli():
     """cogeo_mosaic cli."""
-    pass
+    return 0
 
 
 @cogeo_cli.command(short_help="Create mosaic definition from list of files")
