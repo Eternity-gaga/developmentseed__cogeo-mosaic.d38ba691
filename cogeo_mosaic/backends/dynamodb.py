@@ -154,67 +154,6 @@ class DynamoDBBackend(BaseBackend):
 
         self._write_items(items)
 
-    def update(
-        self,
-        features: Sequence[Dict],
-        add_first: bool = True,
-        quiet: bool = False,
-        **kwargs,
-    ):
-        """Update existing MosaicJSON on backend."""
-        logger.debug(f"Updating {self.mosaic_name}...")
-
-        new_mosaic = MosaicJSON.from_features(
-            features,
-            self.mosaic_def.minzoom,
-            self.mosaic_def.maxzoom,
-            quadkey_zoom=self.quadkey_zoom,
-            tilematrixset=self.mosaic_def.tilematrixset,
-            quiet=quiet,
-            **kwargs,
-        )
-
-        bounds = bbox_union(new_mosaic.bounds, self.mosaic_def.bounds)
-
-        if self.mosaic_def.mosaicjson != new_mosaic.mosaicjson:
-            warnings.warn(
-                f"Updating `mosaicjson` version from {self.mosaic_def.mosaicjson} to {new_mosaic.mosaicjson}"
-            )
-            self.mosaic_def.mosaicjson = new_mosaic.mosaicjson
-
-        self.mosaic_def._increase_version()
-        self.mosaic_def.bounds = bounds
-        self.mosaic_def.center = (
-            (bounds[0] + bounds[2]) / 2,
-            (bounds[1] + bounds[3]) / 2,
-            self.mosaic_def.minzoom,
-        )
-        self.bounds = bounds
-
-        items: List[Dict[str, Any]] = []
-
-        # Create Metadata item
-        # Note: `parse_float=Decimal` is required because DynamoDB requires all numbers to be
-        # in Decimal type (ref: https://blog.ruanbekker.com/blog/2019/02/05/convert-float-to-decimal-data-types-for-boto3-dynamodb-using-python/)
-        meta = json.loads(
-            self.mosaic_def.model_dump_json(exclude={"tiles"}), parse_float=Decimal
-        )
-        items.append(
-            {"quadkey": self._metadata_quadkey, "mosaicId": self.mosaic_name, **meta}
-        )
-
-        # Create Tile items
-        for quadkey, new_assets in new_mosaic.tiles.items():
-            mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
-            tile = mosaic_tms.quadkey_to_tile(quadkey)
-            assets = self.assets_for_tile(*tile)
-            assets = [*new_assets, *assets] if add_first else [*assets, *new_assets]
-            items.append(
-                {"mosaicId": self.mosaic_name, "quadkey": quadkey, "assets": assets}
-            )
-
-        self._write_items(items)
-
     @cached(  # type: ignore
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
         key=lambda self, x, y, z: hashkey(self.input, x, y, z, self.mosaicid),
