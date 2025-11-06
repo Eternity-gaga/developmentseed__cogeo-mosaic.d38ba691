@@ -83,6 +83,73 @@ class MosaicJSON(BaseModel, validate_assignment=True):
     colormap: Optional[Dict[int, Tuple[int, int, int, int]]] = None
     layers: Optional[Dict] = None
 
+    @classmethod
+    def from_urls(
+        cls,
+        urls: Sequence[str],
+        minzoom: Optional[int] = None,
+        maxzoom: Optional[int] = None,
+        max_threads: int = 20,
+        quiet: bool = True,
+        **kwargs,
+    ):
+        """Create mosaicjson from COG urls.
+
+        Attributes:
+            urls (list): List of COGs.
+            minzoom (int): Force mosaic min-zoom.
+            maxzoom (int): Force mosaic max-zoom.
+            max_threads (int): Max threads to use (default: 20).
+            quiet (bool): Mask processing steps (default is True).
+            kwargs (any): Options forwarded to `MosaicJSON._create_mosaic`
+
+        Returns:
+            mosaic_definition (MosaicJSON): Mosaic definition.
+
+
+        Raises:
+            Exception: If COGs don't have the same datatype
+
+        Examples:
+            >>> MosaicJSON.from_urls(["1.tif", "2.tif"])
+
+        """
+        features = get_footprints(urls, max_threads=max_threads, quiet=quiet)
+
+        if minzoom is None:
+            data_minzoom = {feat["properties"]["minzoom"] for feat in features}
+            if len(data_minzoom) > 1:
+                warnings.warn(
+                    "Multiple MinZoom, Assets different minzoom values", UserWarning
+                )
+
+            minzoom = max(data_minzoom)
+
+        if maxzoom is None:
+            data_maxzoom = {feat["properties"]["maxzoom"] for feat in features}
+            if len(data_maxzoom) > 1:
+                warnings.warn(
+                    "Multiple MaxZoom, Assets have multiple resolution values",
+                    UserWarning,
+                )
+
+            maxzoom = max(data_maxzoom)
+
+        datatype = {feat["properties"]["datatype"] for feat in features}
+        if len(datatype) > 1:
+            raise MultipleDataTypeError("Dataset should have the same data type")
+
+        return cls._create_mosaic(
+            features, minzoom=minzoom, maxzoom=maxzoom, quiet=quiet, **kwargs
+        )
+
+    def _increase_version(self):
+        """Increment mosaicjson document version."""
+        version = list(map(int, self.version.split(".")))
+        version[-1] += 1
+        new_version = ".".join(map(str, version))
+        self.version = new_version
+
     @field_validator("tilematrixset")
     def parse_tms(cls, value) -> Optional[morecantile.TileMatrixSet]:
         """Parse TMS."""
@@ -103,13 +170,6 @@ class MosaicJSON(BaseModel, validate_assignment=True):
                 self.minzoom,
             )
         return self
-
-    def _increase_version(self):
-        """Increment mosaicjson document version."""
-        version = list(map(int, self.version.split(".")))
-        version[-1] += 1
-        new_version = ".".join(map(str, version))
-        self.version = new_version
 
     @classmethod
     def _create_mosaic(
@@ -243,66 +303,6 @@ class MosaicJSON(BaseModel, validate_assignment=True):
                         mosaic_definition["tiles"][quadkey] = assets
 
         return cls(**mosaic_definition)
-
-    @classmethod
-    def from_urls(
-        cls,
-        urls: Sequence[str],
-        minzoom: Optional[int] = None,
-        maxzoom: Optional[int] = None,
-        max_threads: int = 20,
-        quiet: bool = True,
-        **kwargs,
-    ):
-        """Create mosaicjson from COG urls.
-
-        Attributes:
-            urls (list): List of COGs.
-            minzoom (int): Force mosaic min-zoom.
-            maxzoom (int): Force mosaic max-zoom.
-            max_threads (int): Max threads to use (default: 20).
-            quiet (bool): Mask processing steps (default is True).
-            kwargs (any): Options forwarded to `MosaicJSON._create_mosaic`
-
-        Returns:
-            mosaic_definition (MosaicJSON): Mosaic definition.
-
-
-        Raises:
-            Exception: If COGs don't have the same datatype
-
-        Examples:
-            >>> MosaicJSON.from_urls(["1.tif", "2.tif"])
-
-        """
-        features = get_footprints(urls, max_threads=max_threads, quiet=quiet)
-
-        if minzoom is None:
-            data_minzoom = {feat["properties"]["minzoom"] for feat in features}
-            if len(data_minzoom) > 1:
-                warnings.warn(
-                    "Multiple MinZoom, Assets different minzoom values", UserWarning
-                )
-
-            minzoom = max(data_minzoom)
-
-        if maxzoom is None:
-            data_maxzoom = {feat["properties"]["maxzoom"] for feat in features}
-            if len(data_maxzoom) > 1:
-                warnings.warn(
-                    "Multiple MaxZoom, Assets have multiple resolution values",
-                    UserWarning,
-                )
-
-            maxzoom = max(data_maxzoom)
-
-        datatype = {feat["properties"]["datatype"] for feat in features}
-        if len(datatype) > 1:
-            raise MultipleDataTypeError("Dataset should have the same data type")
-
-        return cls._create_mosaic(
-            features, minzoom=minzoom, maxzoom=maxzoom, quiet=quiet, **kwargs
-        )
 
     @classmethod
     def from_features(
