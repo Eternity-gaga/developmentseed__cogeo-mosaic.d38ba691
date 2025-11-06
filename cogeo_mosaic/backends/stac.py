@@ -178,14 +178,12 @@ def _fetch(  # noqa: C901
         try:
             r = httpx.post(url, headers=headers, json=q)
             r.raise_for_status()
-        except httpx.HTTPStatusError as e:
-            # post-flight errors
+        except httpx.RequestError as e:
             status_code = e.response.status_code
             exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
             raise exc(e.response.content) from e
-        except httpx.RequestError as e:
-            # pre-flight errors
-            raise MosaicError(e.args[0].reason) from e
+        except httpx.HTTPStatusError as e:
+            raise MosaicError(e.args[0]) from e
         return r.json()
 
     page = 1
