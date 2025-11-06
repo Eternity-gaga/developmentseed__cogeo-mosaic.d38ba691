@@ -369,7 +369,7 @@ class BaseBackend(BaseReader):
     @property
     def _quadkeys(self) -> List[str]:
         """Return the list of quadkey tiles."""
-        return list(self.mosaic_def.tiles)
+        return list(set(self.mosaic_def.tiles))
 
     @property
     def quadkey_zoom(self) -> int:
