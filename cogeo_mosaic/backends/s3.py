@@ -23,7 +23,7 @@ except ImportError:  # pragma: nocover
 
 
 @attr.s
-class S3Backend(BaseBackend):
+class S3Backend():
     """S3 Backend Adapter"""
 
     client: Any = attr.ib(default=None)
