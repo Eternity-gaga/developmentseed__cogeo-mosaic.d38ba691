@@ -297,8 +297,6 @@ class MosaicJSON(BaseModel, validate_assignment=True):
             maxzoom = max(data_maxzoom)
 
         datatype = {feat["properties"]["datatype"] for feat in features}
-        if len(datatype) > 1:
-            raise MultipleDataTypeError("Dataset should have the same data type")
 
         return cls._create_mosaic(
             features, minzoom=minzoom, maxzoom=maxzoom, quiet=quiet, **kwargs
