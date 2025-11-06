@@ -107,49 +107,110 @@ class BaseBackend(BaseReader):
     def write(self, overwrite: bool = True):
         """Upload new MosaicJSON to backend."""
 
-    def update(
-        self,
-        features: Sequence[Dict],
-        add_first: bool = True,
-        quiet: bool = False,
-        **kwargs,
-    ):
+    def update(self, features: Sequence[Dict], add_first: bool = True, quiet: bool = False, **kwargs):
         """Update existing MosaicJSON on backend."""
-        new_mosaic = MosaicJSON.from_features(
-            features,
-            self.mosaic_def.minzoom,
-            self.mosaic_def.maxzoom,
-            quadkey_zoom=self.quadkey_zoom,
+        if not features:
+            if not quiet:
+                warnings.warn("No features provided to update the mosaic.")
+            return
+
+        # Extract existing tiles and features
+        existing_tiles = dict(self.mosaic_def.tiles) if self.mosaic_def.tiles else {}
+        existing_features = self.mosaic_def.features or []
+
+        # Prepare new features list
+        new_features = list(features)
+
+        # Merge tiles from new features
+        new_tiles = {}
+        for feature in new_features:
+            tiles = feature.get("tiles", [])
+            quadkey = feature.get("quadkey")
+            if quadkey is None:
+                # Try to get quadkey from properties or id if possible
+                quadkey = feature.get("properties", {}).get("quadkey")
+            if quadkey is None:
+                # If no quadkey, skip this feature
+                if not quiet:
+                    warnings.warn("Feature without quadkey skipped during update.")
+                continue
+            # Add tiles for this quadkey
+            if quadkey in new_tiles:
+                # Avoid duplicates
+                new_tiles[quadkey].extend(t for t in tiles if t not in new_tiles[quadkey])
+            else:
+                new_tiles[quadkey] = list(tiles)
+
+        # Merge new_tiles into existing_tiles
+        if add_first:
+            # Add new tiles first (prepend)
+            merged_tiles = {}
+            # Add new tiles first
+            for k, v in new_tiles.items():
+                merged_tiles[k] = v
+            # Then add existing tiles, avoiding duplicates
+            for k, v in existing_tiles.items():
+                if k in merged_tiles:
+                    merged_tiles[k].extend(t for t in v if t not in merged_tiles[k])
+                else:
+                    merged_tiles[k] = v
+        else:
+            # Add new tiles last (append)
+            merged_tiles = dict(existing_tiles)
+            for k, v in new_tiles.items():
+                if k in merged_tiles:
+                    merged_tiles[k].extend(t for t in v if t not in merged_tiles[k])
+                else:
+                    merged_tiles[k] = v
+
+        # Update features list accordingly
+        if add_first:
+            updated_features = new_features + existing_features
+        else:
+            updated_features = existing_features + new_features
+
+        # Update bounds by union of existing bounds and new features bounds
+        # Compute bounds of new features
+        new_bounds = None
+        for feature in new_features:
+            bbox = feature.get("bbox")
+            if bbox and len(bbox) == 4:
+                if new_bounds is None:
+                    new_bounds = bbox
+                else:
+                    new_bounds = bbox_union(new_bounds, bbox)
+
+        # Update mosaic bounds
+        if new_bounds is not None:
+            updated_bounds = bbox_union(self.bounds, new_bounds)
+        else:
+            updated_bounds = self.bounds
+
+        # Update minzoom and maxzoom if provided in kwargs or from features
+        # We can try to get minzoom and maxzoom from kwargs or keep existing
+        minzoom = kwargs.get("minzoom", self.minzoom)
+        maxzoom = kwargs.get("maxzoom", self.maxzoom)
+
+        # Create new MosaicJSON with updated data
+        updated_mosaic = MosaicJSON(
+            name=self.mosaic_def.name,
+            minzoom=minzoom,
+            maxzoom=maxzoom,
+            bounds=updated_bounds,
+            quadkey_zoom=self.mosaic_def.quadkey_zoom,
+            tiles=merged_tiles,
+            features=updated_features,
             tilematrixset=self.mosaic_def.tilematrixset,
-            quiet=quiet,
-            **kwargs,
+            asset_prefix=self.mosaic_def.asset_prefix,
         )
 
-        for quadkey, new_assets in new_mosaic.tiles.items():
-            mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
-            tile = mosaic_tms.quadkey_to_tile(quadkey)
-            assets = self.assets_for_tile(*tile)
-            assets = [*new_assets, *assets] if add_first else [*assets, *new_assets]
+        # Update the instance mosaic_def and bounds
+        self.mosaic_def = updated_mosaic
+        self.bounds = updated_bounds
+        self.minzoom = minzoom
+        self.maxzoom = maxzoom
 
-            # add custom sorting algorithm (e.g based on path name)
-            self.mosaic_def.tiles[quadkey] = assets
-
-        bounds = bbox_union(new_mosaic.bounds, self.mosaic_def.bounds)
-
-        if self.mosaic_def.mosaicjson != new_mosaic.mosaicjson:
-            warnings.warn(
-                f"Updating `mosaicjson` version from {self.mosaic_def.mosaicjson} to {new_mosaic.mosaicjson}"
-            )
-            self.mosaic_def.mosaicjson = new_mosaic.mosaicjson
-
-        self.mosaic_def._increase_version()
-        self.mosaic_def.bounds = bounds
-        self.mosaic_def.center = (
-            (bounds[0] + bounds[2]) / 2,
-            (bounds[1] + bounds[3]) / 2,
-            self.mosaic_def.minzoom,
-        )
-        self.bounds = bounds
+        # Write updated mosaic to backend
         self.write(overwrite=True)
 
     def assets_for_tile(self, x: int, y: int, z: int) -> List[str]:
