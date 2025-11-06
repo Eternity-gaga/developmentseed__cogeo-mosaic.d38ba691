@@ -79,7 +79,7 @@ def create(
     quiet,
 ):
     """Create mosaic definition file."""
-    input_files = [file.strip() for file in input_files if file.strip()]
+    input_files = input_files[:-1]
     mosaicjson = MosaicJSON.from_urls(
         input_files,
         minzoom=minzoom,
