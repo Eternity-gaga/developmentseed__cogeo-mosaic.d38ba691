@@ -145,27 +145,29 @@ def upload(file, url):
     is_flag=True,
     default=False,
 )
-def create_from_features(
-    features,
-    output,
-    minzoom,
-    maxzoom,
-    property,
-    quadkey_zoom,
-    min_tile_cover,
-    tile_cover_sort,
-    name,
-    description,
-    attribution,
-    quiet,
-):
+def create_from_features(features, output, minzoom, maxzoom, property,
+    quadkey_zoom, min_tile_cover, tile_cover_sort, name, description,
+    attribution, quiet):
     """Create mosaic definition file."""
-    mosaicjson = MosaicJSON.from_features(
-        list(features),
-        minzoom,
-        maxzoom,
+    # Extract URLs from features using the specified property
+    urls = []
+    for feature in features:
+        # Defensive: feature might be a FeatureCollection
+        if feature.get("type") == "FeatureCollection":
+            for f in feature.get("features", []):
+                url = f.get("properties", {}).get(property)
+                if url:
+                    urls.append(url)
+        else:
+            url = feature.get("properties", {}).get(property)
+            if url:
+                urls.append(url)
+
+    mosaicjson = MosaicJSON.from_urls(
+        urls,
+        minzoom=minzoom,
+        maxzoom=maxzoom,
         quadkey_zoom=quadkey_zoom,
-        accessor=lambda feature: feature["properties"][property],
         minimum_tile_cover=min_tile_cover,
         tile_cover_sort=tile_cover_sort,
         quiet=quiet,
