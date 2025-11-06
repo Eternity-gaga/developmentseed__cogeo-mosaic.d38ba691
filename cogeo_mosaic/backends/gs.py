@@ -25,79 +25,84 @@ except ImportError:  # pragma: nocover
 @attr.s
 class GCSBackend(BaseBackend):
     """GCS Backend Adapter"""
-
     client: Any = attr.ib(default=None)
     bucket: str = attr.ib(init=False)
     key: str = attr.ib(init=False)
-
-    _backend_name = "Google Cloud Storage"
+    _backend_name = 'Google Cloud Storage'
 
     def __attrs_post_init__(self):
         """Post Init: parse path and create client."""
-        assert (
-            gcp_session is not None
-        ), "'google-cloud-storage' must be installed to use GCSBackend"
-
+        # Parse input URL to get bucket and key
         parsed = urlparse(self.input)
+        if parsed.scheme != "gs":
+            raise MosaicError(f"Invalid scheme for GCS URL: {parsed.scheme}")
         self.bucket = parsed.netloc
-        self.key = parsed.path.strip("/")
-        self.client = self.client or gcp_session()
-        super().__attrs_post_init__()
+        self.key = parsed.path.lstrip("/")
 
-    def write(self, overwrite: bool = False, **kwargs: Any):
+        # Create client if not provided
+        if self.client is None:
+            if gcp_session is None:
+                raise MosaicError("google-cloud-storage package is required for GCSBackend")
+            self.client = gcp_session()
+
+    def write(self, overwrite: bool=False, **kwargs: Any):
         """Write mosaicjson document to Google Cloud Storage."""
+        # Check if object exists and overwrite is False
         if not overwrite and self._head_object(self.key, self.bucket):
-            raise MosaicExistsError("Mosaic file already exist, use `overwrite=True`.")
+            raise MosaicExistsError(f"Object gs://{self.bucket}/{self.key} already exists")
 
-        mosaic_doc = self.mosaic_def.model_dump_json(exclude_none=True)
-        if self.key.endswith(".gz"):
-            body = _compress_gz_json(mosaic_doc)
-        else:
-            body = mosaic_doc.encode("utf-8")
+        # Serialize and compress mosaicjson
+        body = _compress_gz_json(self.mosaic.dict())
 
+        # Upload object
         self._put_object(self.key, self.bucket, body, **kwargs)
 
-    @cached(  # type: ignore
-        TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
-        key=lambda self: hashkey(self.input),
-    )
-    def _read(self) -> MosaicJSON:  # type: ignore
+    @cached(TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
+        key=lambda self: hashkey(self.input))
+    def _read(self) ->MosaicJSON:
         """Get mosaicjson document."""
         body = self._get_object(self.key, self.bucket)
-        self._file_byte_size = len(body)
+        data = _decompress_gz(body)
+        mosaicjson = json.loads(data)
+        return MosaicJSON.parse_obj(mosaicjson)
 
-        if self.key.endswith(".gz"):
-            body = _decompress_gz(body)
-
-        return MosaicJSON(**json.loads(body))
-
-    def _get_object(self, key: str, bucket: str) -> bytes:
+    def _get_object(self, key: str, bucket: str) ->bytes:
+        """Download object bytes from GCS."""
         try:
-            gcs_bucket = self.client.bucket(bucket)
-            response = gcs_bucket.blob(key).download_as_bytes()
+            bucket_obj = self.client.bucket(bucket)
+            blob = bucket_obj.blob(key)
+            data = blob.download_as_bytes()
+            return data
         except GoogleAuthError as e:
-            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
-            raise exc(e.response["Error"]["Message"]) from e
+            raise MosaicError(f"Authentication error: {e}")
+        except Exception as e:
+            if any(isinstance(e, exc) for exc in _HTTP_EXCEPTIONS):
+                raise MosaicError(f"HTTP error: {e}")
+            raise
 
-        return response
-
-    def _put_object(self, key: str, bucket: str, body: bytes, **kwargs) -> str:
+    def _put_object(self, key: str, bucket: str, body: bytes, **kwargs) ->str:
+        """Upload bytes to GCS."""
         try:
-            gcs_bucket = self.client.bucket(bucket)
-            blob = gcs_bucket.blob(key)
-            blob.upload_from_string(body)
+            bucket_obj = self.client.bucket(bucket)
+            blob = bucket_obj.blob(key)
+            blob.upload_from_string(body, **kwargs)
+            return f"gs://{bucket}/{key}"
         except GoogleAuthError as e:
-            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
-            raise exc(e.response["Error"]["Message"]) from e
+            raise MosaicError(f"Authentication error: {e}")
+        except Exception as e:
+            if any(isinstance(e, exc) for exc in _HTTP_EXCEPTIONS):
+                raise MosaicError(f"HTTP error: {e}")
+            raise
 
-        return key
-
-    def _head_object(self, key: str, bucket: str) -> bool:
+    def _head_object(self, key: str, bucket: str) ->bool:
+        """Check if object exists in GCS."""
         try:
-            gcs_bucket = self.client.bucket(bucket)
-            blob = gcs_bucket.blob(key)
+            bucket_obj = self.client.bucket(bucket)
+            blob = bucket_obj.blob(key)
             return blob.exists()
-        except GoogleAuthError:
-            return False
+        except GoogleAuthError as e:
+            raise MosaicError(f"Authentication error: {e}")
+        except Exception as e:
+            if any(isinstance(e, exc) for exc in _HTTP_EXCEPTIONS):
+                raise MosaicError(f"HTTP error: {e}")
+            raise
