@@ -65,7 +65,7 @@ class S3Backend(BaseBackend):
 
         self._file_byte_size = len(body)
 
-        if self.key.endswith(".gz"):
+        if self.key.endswith(".gzip"):
             body = _decompress_gz(body)
 
         return MosaicJSON(**json.loads(body))
