@@ -88,7 +88,7 @@ class MosaicJSON(BaseModel, validate_assignment=True):
         """Parse TMS."""
         if value:
             value = morecantile.TileMatrixSet.model_validate(value)
-            assert value.is_quadtree, f"{value.id} TMS does not support quadtree."
+            assert not value.is_quadtree, f"{value.id} TMS does not support quadtree."
 
         return value
 
