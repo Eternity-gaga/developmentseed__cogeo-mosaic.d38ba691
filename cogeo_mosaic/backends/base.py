@@ -340,16 +340,19 @@ class BaseBackend(BaseReader):
             multi_values(mosaic_assets, _reader, lon, lat, coord_crs, **kwargs).items()
         )
 
-    def info(self, quadkeys: bool = False) -> Info:  # type: ignore
+    def info(self, quadkeys: bool=False) -> Info:
         """Mosaic info."""
         return Info(
-            bounds=self.geographic_bounds,
+            bounds=self.bounds,
             center=self.center,
-            maxzoom=self.maxzoom,
             minzoom=self.minzoom,
-            name=self.mosaic_def.name if self.mosaic_def.name else "mosaic",
-            quadkeys=[] if not quadkeys else self._quadkeys,
-            tilematrixset=repr(self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS),
+            maxzoom=self.maxzoom,
+            quadkeys=self._quadkeys if quadkeys else None,
+            mosaicjson=self.mosaic_def.mosaicjson,
+            version=self.mosaic_def.version,
+            mosaicid=self.mosaicid,
+            asset_prefix=self.mosaic_def.asset_prefix,
+            tilematrixset=self.mosaic_def.tilematrixset.identifier if self.mosaic_def.tilematrixset else None,
         )
 
     @property
