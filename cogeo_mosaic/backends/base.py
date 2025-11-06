@@ -385,7 +385,10 @@ class BaseBackend(BaseReader):
 
     def preview(self):
         """PlaceHolder for BaseReader.preview."""
-        raise NotImplementedError
+        try:
+            return self.tile(0, 0, self.minzoom)
+        except NoAssetFoundError:
+            raise NoAssetFoundError("No assets found for preview tile at zoom level {}".format(self.minzoom))
 
     def part(self):
         """PlaceHolder for BaseReader.part."""
