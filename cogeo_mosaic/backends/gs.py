@@ -34,15 +34,20 @@ class GCSBackend(BaseBackend):
 
     def __attrs_post_init__(self):
         """Post Init: parse path and create client."""
-        assert (
-            gcp_session is not None
-        ), "'google-cloud-storage' must be installed to use GCSBackend"
+        if not hasattr(self, "input"):
+            raise MosaicError("Missing 'input' attribute for GCSBackend")
 
         parsed = urlparse(self.input)
+        if parsed.scheme != "gs":
+            raise MosaicError(f"Invalid scheme '{parsed.scheme}' for GCSBackend, expected 'gs'")
+
         self.bucket = parsed.netloc
-        self.key = parsed.path.strip("/")
-        self.client = self.client or gcp_session()
-        super().__attrs_post_init__()
+        self.key = parsed.path.lstrip("/")
+
+        if self.client is None:
+            if gcp_session is None:
+                raise MosaicError("google-cloud-storage library is required for GCSBackend")
+            self.client = gcp_session()
 
     def write(self, overwrite: bool = False, **kwargs: Any):
         """Write mosaicjson document to Google Cloud Storage."""
