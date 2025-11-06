@@ -395,9 +395,6 @@ class SQLiteBackend(BaseBackend):
         if parsed.scheme:
             db_path = parsed.path[1:]  # remove `/` on the left
 
-        if not Path(db_path).exists():
-            raise ValueError(f"SQLite database not found at path '{db_path}'.")
-
         db = sqlite3.connect(db_path)
         db.row_factory = sqlite3.Row
         with db:
