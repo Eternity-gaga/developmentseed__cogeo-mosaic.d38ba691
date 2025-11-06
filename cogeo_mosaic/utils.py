@@ -119,22 +119,22 @@ def get_footprints(
     return list(_filter_futures(future_work))
 
 
-def tiles_to_bounds(
-    tiles: List[morecantile.Tile],
-    tms: morecantile.TileMatrixSet = WEB_MERCATOR_TMS,
-) -> Tuple[float, float, float, float]:
+def tiles_to_bounds(tiles: List[morecantile.Tile], tms: morecantile.TileMatrixSet=WEB_MERCATOR_TMS) -> Tuple[float, float, float, float]:
     """Get bounds from a set of mercator tiles."""
-    zoom = tiles[0].z
-    xyz = numpy.array([[t.x, t.y, t.z] for t in tiles])
-    extrema = {
-        "x": {"min": xyz[:, 0].min(), "max": xyz[:, 0].max() + 1},
-        "y": {"min": xyz[:, 1].min(), "max": xyz[:, 1].max() + 1},
-    }
+    if not tiles:
+        raise ValueError("tiles list is empty")
 
-    ulx, uly = tms.ul(extrema["x"]["min"], extrema["y"]["min"], zoom)
-    lrx, lry = tms.ul(extrema["x"]["max"], extrema["y"]["max"], zoom)
+    min_x = min_y = float('inf')
+    max_x = max_y = float('-inf')
 
-    return (ulx, lry, lrx, uly)
+    for tile in tiles:
+        bounds = tms.bounds(tile)
+        min_x = min(min_x, bounds[0])
+        min_y = min(min_y, bounds[1])
+        max_x = max(max_x, bounds[2])
+        max_y = max(max_y, bounds[3])
+
+    return (min_x, min_y, max_x, max_y)
 
 
 def _intersect_percent(tile, dataset_geoms):
