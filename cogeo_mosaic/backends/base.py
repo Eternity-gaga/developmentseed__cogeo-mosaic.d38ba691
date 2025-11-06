@@ -86,14 +86,6 @@ class BaseBackend(BaseReader):
         self.crs = mosaic_tms.rasterio_geographic_crs
         self.geographic_crs = mosaic_tms.rasterio_geographic_crs
 
-        # if we open the Mosaic with a TMS which is not the mosaic TMS
-        # the min/max zoom will default to the TMS (read) zooms
-        # except if min/max zoom are passed by the user
-        if self.minzoom is None:
-            self.minzoom = (
-                self.mosaic_def.minzoom if mosaic_tms == self.tms else self.tms.minzoom
-            )
-
         if self.maxzoom is None:
             self.maxzoom = (
                 self.mosaic_def.maxzoom if mosaic_tms == self.tms else self.tms.maxzoom
