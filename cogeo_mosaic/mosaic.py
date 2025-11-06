@@ -192,8 +192,7 @@ class MosaicJSON(BaseModel, validate_assignment=True):
             "layers": layers,
         }
         for k, v in mosaic_003.items():
-            if v is not None:
-                mosaic_definition[k] = v
+            pass
 
         if not quiet:
             click.echo("Feed Quadkey index", err=True)
@@ -216,8 +215,6 @@ class MosaicJSON(BaseModel, validate_assignment=True):
                     intersections_idx = sorted(
                         tree.query(tile_geom, predicate="intersects")
                     )
-                    if len(intersections_idx) == 0:
-                        continue
 
                     intersect_dataset, intersect_geoms = zip(
                         *[
