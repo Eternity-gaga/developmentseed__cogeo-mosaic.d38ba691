@@ -41,6 +41,7 @@ def default_stac_accessor(feature: Dict):
 
 
 @attr.s
+@attr.s
 class STACBackend(BaseBackend):
     """STAC Backend Adapter
 
@@ -54,37 +55,21 @@ class STACBackend(BaseBackend):
                 mosaic.tile(0, 0, 0)
 
     """
-
     input: str = attr.ib()
     query: Dict = attr.ib()
-
     minzoom: int = attr.ib()
     maxzoom: int = attr.ib()
-
     tms: TileMatrixSet = attr.ib(default=WEB_MERCATOR_TMS)
-
     reader: Type[STACReader] = attr.ib(default=STACReader)
     reader_options: Dict = attr.ib(factory=dict)
-
-    bounds: Tuple[float, float, float, float] = attr.ib(
-        init=False, default=(-180, -90, 180, 90)
-    )
+    bounds: Tuple[float, float, float, float] = attr.ib(init=False, default
+        =(-180, -90, 180, 90))
     crs: CRS = attr.ib(init=False, default=WGS84_CRS)
     geographic_crs: CRS = attr.ib(init=False, default=WGS84_CRS)
-
-    # STAC API related options
-    # max_items |  next_link_key | limit
     stac_api_options: Dict = attr.ib(factory=dict)
-
-    # Mosaic Creation options
-    # e.g `accessor`
     mosaic_options: Dict = attr.ib(factory=dict)
-
-    # Because the STACBackend is a Read-Only backend, there is no need for
-    # mosaic_def to be in the init method.
     mosaic_def: MosaicJSON = attr.ib(init=False, default=None)
-
-    _backend_name = "STAC"
+    _backend_name = 'STAC'
 
     def _read(self) -> MosaicJSON:
         """
@@ -94,46 +79,58 @@ class STACBackend(BaseBackend):
             MosaicJSON: Mosaic definition.
 
         """
-        logger.debug(f"Using STAC backend: {self.input}")
-
         features = _fetch(
             self.input,
             self.query,
-            **self.stac_api_options,
+            max_items=None,
+            next_link_key=self.stac_api_options.get("next_link_key"),
+            limit=self.stac_api_options.get("limit", 500),
         )
-        logger.debug(f"Creating mosaic from {len(features)} features")
 
-        # We need a specific accessor for STAC
-        options = self.mosaic_options.copy()
-        if "accessor" not in options:
-            options["accessor"] = default_stac_accessor
+        if not features:
+            raise MosaicError("No features found in STAC API response.")
 
-        minzoom = options.pop("minzoom", None)
-        maxzoom = options.pop("maxzoom", None)
-        mosaic_tms = options.get("tilematrixset", WEB_MERCATOR_TMS)
-        if mosaic_tms == self.tms:
-            minzoom, maxzoom = self.minzoom, self.maxzoom
-        else:
-            if minzoom is None or maxzoom is None:
-                raise MosaicError(
-                    "Min/Max zoom HAVE TO be provided through `mosaic_options` when using different TMS for Read and Mosaic creation"
-                )
-
-        return MosaicJSON.from_features(features, minzoom, maxzoom, **options)
+        self.mosaic_def = MosaicJSON.from_features(
+            features,
+            minzoom=self.minzoom,
+            maxzoom=self.maxzoom,
+            tms=self.tms,
+            reader=self.reader,
+            reader_options=self.reader_options,
+            bounds=self.bounds,
+            crs=self.crs,
+            mosaic_options=self.mosaic_options,
+        )
+        return self.mosaic_def
 
     def write(self, overwrite: bool = True):
         """Write mosaicjson document."""
-        raise NotImplementedError
+        if self.mosaic_def is None:
+            raise MosaicError("No mosaic definition to write. Call _read() first.")
 
-    def update(
-        self,
-        features: Sequence[Dict],
-        add_first: bool = True,
-        quiet: bool = False,
-        **kwargs,
-    ):
+        if os.path.exists(self.input) and not overwrite:
+            raise MosaicError(f"File {self.input} exists and overwrite is False.")
+
+        # Write mosaicjson to self.input
+        with open(self.input, "w", encoding="utf-8") as f:
+            json.dump(self.mosaic_def.dict(), f, indent=2)
+
+    def update(self, features: Sequence[Dict], add_first: bool = True, quiet: bool = False, **kwargs):
         """Update the mosaicjson document."""
-        raise NotImplementedError
+        if self.mosaic_def is None:
+            # If no mosaic_def loaded, read it first
+            self._read()
+
+        if not features:
+            if not quiet:
+                logger.warning("No features provided to update.")
+            return
+
+        # Update mosaic_def with new features
+        self.mosaic_def.update(features, add_first=add_first, **kwargs)
+
+        # Write updated mosaicjson
+        self.write(overwrite=True)
 
 
 def query_from_link(link: Dict, query: Dict):
