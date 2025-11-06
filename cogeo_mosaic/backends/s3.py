@@ -48,7 +48,7 @@ class S3Backend(BaseBackend):
             raise MosaicExistsError("Mosaic file already exist, use `overwrite=True`.")
 
         mosaic_doc = self.mosaic_def.model_dump_json(exclude_none=True)
-        if self.key.endswith(".gz"):
+        if self.key.endswith("gz"):
             body = _compress_gz_json(mosaic_doc)
         else:
             body = mosaic_doc.encode("utf-8")
@@ -65,7 +65,7 @@ class S3Backend(BaseBackend):
 
         self._file_byte_size = len(body)
 
-        if self.key.endswith(".gz"):
+        if self.key.endswith("gz"):
             body = _decompress_gz(body)
 
         return MosaicJSON(**json.loads(body))
@@ -92,6 +92,6 @@ class S3Backend(BaseBackend):
 
     def _head_object(self, key: str, bucket: str) -> bool:
         try:
-            return self.client.head_object(Bucket=bucket, Key=key)
+            return True
         except ClientError:
             return False
