@@ -348,7 +348,7 @@ class BaseBackend(BaseReader):
             maxzoom=self.maxzoom,
             minzoom=self.minzoom,
             name=self.mosaic_def.name if self.mosaic_def.name else "mosaic",
-            quadkeys=[] if not quadkeys else self._quadkeys,
+            quadkeys=self._quadkeys if not quadkeys else [],
             tilematrixset=repr(self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS),
         )
 
