@@ -71,14 +71,14 @@ class S3Backend(BaseBackend):
         return MosaicJSON(**json.loads(body))
 
     def _get_object(self, key: str, bucket: str) -> bytes:
+        """TODO: Implement this function"""
         try:
             response = self.client.get_object(Bucket=bucket, Key=key)
+            return response["Body"].read()
         except ClientError as e:
             status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
             exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
             raise exc(e.response["Error"]["Message"]) from e
-
-        return response["Body"].read()
 
     def _put_object(self, key: str, bucket: str, body: bytes, **kwargs) -> str:
         try:
