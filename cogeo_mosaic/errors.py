@@ -21,7 +21,7 @@ class MosaicExists(MosaicError):
     """MosaicJSON already exists."""
 
 
-class MosaicExistsError(MosaicError):
+class MosaicExistsError(Exception):
     """MosaicJSON already exists."""
 
 
