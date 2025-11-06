@@ -344,39 +344,50 @@ def info(input, to_json):
 )
 def to_geojson(input, collect):
     """Read MosaicJSON document and create GeoJSON features."""
+    with open(input, "r") as f:
+        mosaic_def = json.load(f)
+
+    mosaicjson = MosaicJSON(mosaic_def)
+
     features = []
-    with MosaicBackend(input) as mosaic:
-        for qk, assets in mosaic.mosaic_def.tiles.items():
-            tile = tms.quadkey_to_tile(qk)
-            west, south, east, north = tms.bounds(tile)
+    for quadkey, assets in mosaicjson.tiles.items():
+        # Convert quadkey to tile coordinates (z, x, y)
+        z = len(quadkey)
+        x, y = tms.quadkey_to_tile(quadkey)
 
-            geom = {
-                "type": "Polygon",
-                "coordinates": [
-                    [
-                        [west, south],
-                        [west, north],
-                        [east, north],
-                        [east, south],
-                        [west, south],
-                    ]
-                ],
-            }
-            feature = {
-                "type": "Feature",
-                "id": str(tile),
-                "geometry": geom,
-                "properties": {"nb_assets": len(assets), "assets": assets},
-            }
+        # Get tile bounds in WebMercatorQuad
+        bounds = tms.bounds(x, y, z)
 
-            if collect:
-                features.append(feature)
-            else:
-                click.echo(json.dumps(feature))
+        # Create GeoJSON polygon for tile bounds
+        polygon = {
+            "type": "Polygon",
+            "coordinates": [
+                [
+                    [bounds.left, bounds.bottom],
+                    [bounds.left, bounds.top],
+                    [bounds.right, bounds.top],
+                    [bounds.right, bounds.bottom],
+                    [bounds.left, bounds.bottom],
+                ]
+            ],
+        }
 
-        if collect and features:
-            click.echo(
-                json.dumps(
-                    {"type": "FeatureCollection", "features": features},
-                )
-            )
+        feature = {
+            "type": "Feature",
+            "geometry": polygon,
+            "properties": {
+                "quadkey": quadkey,
+                "assets": assets,
+            },
+        }
+        features.append(feature)
+
+    if collect:
+        feature_collection = {
+            "type": "FeatureCollection",
+            "features": features,
+        }
+        click.echo(json.dumps(feature_collection))
+    else:
+        for feature in features:
+            click.echo(json.dumps(feature))
