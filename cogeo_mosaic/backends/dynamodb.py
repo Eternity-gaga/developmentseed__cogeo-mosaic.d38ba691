@@ -113,7 +113,7 @@ class DynamoDBBackend(BaseBackend):
         meta["tiles"] = {}
         return MosaicJSON(**meta)
 
-    def write(self, overwrite: bool = False, **kwargs: Any):
+    def write(self, overwrite: bool=False, **kwargs: Any):
         """Write mosaicjson document to AWS DynamoDB.
 
         Args:
@@ -124,21 +124,23 @@ class DynamoDBBackend(BaseBackend):
             MosaicExistsError: If mosaic already exists in the Table.
 
         """
+        # Create table if it does not exist
         if not self._table_exists():
             self._create_table(**kwargs)
 
+        # Check if mosaic exists
         if self._mosaic_exists():
             if not overwrite:
                 raise MosaicExistsError(
-                    f"Mosaic already exists in {self.table_name}, use `overwrite=True`."
+                    f"Mosaic {self.mosaic_name} already exists in table {self.table_name}"
                 )
-            self.delete()
+            else:
+                self.delete()
 
-        items: List[Dict[str, Any]] = []
+        # Prepare items to write
+        items = []
 
-        # Create Metadata item
-        # Note: `parse_float=Decimal` is required because DynamoDB requires all numbers to be
-        # in Decimal type (ref: https://blog.ruanbekker.com/blog/2019/02/05/convert-float-to-decimal-data-types-for-boto3-dynamodb-using-python/)
+        # Metadata item
         meta = json.loads(
             self.mosaic_def.model_dump_json(exclude={"tiles"}), parse_float=Decimal
         )
@@ -146,12 +148,13 @@ class DynamoDBBackend(BaseBackend):
             {"quadkey": self._metadata_quadkey, "mosaicId": self.mosaic_name, **meta}
         )
 
-        # Create Tile items
+        # Tile items
         for quadkey, assets in self.mosaic_def.tiles.items():
             items.append(
                 {"mosaicId": self.mosaic_name, "quadkey": quadkey, "assets": assets}
             )
 
+        # Write items to DynamoDB
         self._write_items(items)
 
     def update(
