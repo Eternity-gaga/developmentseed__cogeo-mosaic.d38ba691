@@ -220,7 +220,7 @@ class BaseBackend(BaseReader):
         tiles = [
             (x, y, self.quadkey_zoom)
             for x in range(tl_tile.x, br_tile.x + 1)
-            for y in range(tl_tile.y, br_tile.y + 1)
+            for y in range(tl_tile.y, br_tile.y - 1)
         ]
 
         return list(
