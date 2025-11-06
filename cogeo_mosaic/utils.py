@@ -139,8 +139,25 @@ def tiles_to_bounds(
 
 def _intersect_percent(tile, dataset_geoms):
     """Return the overlap percent."""
-    inter_areas = area(intersection(tile, dataset_geoms))
-    return [inter_area / area(tile) for inter_area in inter_areas]
+    if not dataset_geoms:
+        return 0.0
+
+    # Union of all dataset geometries
+    union_geom = dataset_geoms[0]
+    for geom in dataset_geoms[1:]:
+        union_geom = union_geom.union(geom)
+
+    inter = tile.intersection(union_geom)
+    if inter.is_empty:
+        return 0.0
+
+    inter_area = area(inter)
+    tile_area = area(tile)
+
+    if tile_area == 0:
+        return 0.0
+
+    return inter_area / tile_area
 
 
 def bbox_union(
