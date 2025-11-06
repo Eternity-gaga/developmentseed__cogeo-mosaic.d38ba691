@@ -393,4 +393,30 @@ class BaseBackend(BaseReader):
 
     def feature(self):
         """PlaceHolder for BaseReader.feature."""
-        raise NotImplementedError
+        """TODO: Implement this function"""
+        bounds = self.bounds
+        # Construct polygon coordinates for the bounding box
+        polygon = {
+            "type": "Polygon",
+            "coordinates": [[
+                [bounds[0], bounds[1]],
+                [bounds[0], bounds[3]],
+                [bounds[2], bounds[3]],
+                [bounds[2], bounds[1]],
+                [bounds[0], bounds[1]],
+            ]],
+        }
+
+        feature = {
+            "type": "Feature",
+            "geometry": polygon,
+            "properties": {
+                "name": self.mosaic_def.name or "mosaic",
+                "bounds": bounds,
+                "center": self.center,
+                "minzoom": self.minzoom,
+                "maxzoom": self.maxzoom,
+                "quadkeys": self._quadkeys,
+            },
+        }
+        return feature
