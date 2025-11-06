@@ -33,28 +33,26 @@ class HttpBackend(BaseBackend):
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
         key=lambda self: hashkey(self.input),
     )
-    def _read(self) -> MosaicJSON:  # type: ignore
+    def _read(self) -> MosaicJSON:
         """Get mosaicjson document."""
         try:
-            r = httpx.get(self.input)
-            r.raise_for_status()
-        except httpx.HTTPStatusError as e:
-            # post-flight errors
-            status_code = e.response.status_code
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
-            raise exc(e.response.content) from e
-        except httpx.RequestError as e:
-            # pre-flight errors
-            raise MosaicError(e.args[0].reason) from e
+            response = httpx.get(self.input)
+            response.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            raise MosaicError(f"HTTP error {exc.response.status_code} for {self.input}") from exc
+        except httpx.RequestError as exc:
+            raise MosaicError(f"Error requesting {self.input}: {exc}") from exc
 
-        body = r.content
+        content = response.content
+        if response.headers.get("Content-Encoding") == "gzip":
+            content = _decompress_gz(content)
 
-        self._file_byte_size = len(body)
+        try:
+            mosaic_json = json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise MosaicError(f"Invalid JSON content from {self.input}") from exc
 
-        if self.input.endswith(".gz"):
-            body = _decompress_gz(body)
-
-        return MosaicJSON(**json.loads(body))
+        return MosaicJSON(mosaic_json)
 
     def write(self, overwrite: bool = True):
         """Write mosaicjson document."""
