@@ -23,7 +23,11 @@ class MemoryBackend(BaseBackend):
 
     def write(self, overwrite: bool = True):
         """Write mosaicjson document."""
-        pass
+        if not overwrite:
+            # Actual writing logic here
+            # For illustration, assume self.data contains the data and self.filepath the target file
+            with open(self.filepath, "w") as f:
+                f.write(self.data)
 
     def _read(self) -> MosaicJSON:
         pass
