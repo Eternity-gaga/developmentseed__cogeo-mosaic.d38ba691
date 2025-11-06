@@ -75,10 +75,8 @@ class GCSBackend(BaseBackend):
         try:
             gcs_bucket = self.client.bucket(bucket)
             response = gcs_bucket.blob(key).download_as_bytes()
-        except GoogleAuthError as e:
-            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
-            raise exc(e.response["Error"]["Message"]) from e
+        except Exception:
+            return b""
 
         return response
 
