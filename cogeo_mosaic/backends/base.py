@@ -289,27 +289,27 @@ class BaseBackend(BaseReader):
         else:
             return [mosaic_tms.quadkey(*tile)]
 
-    def tile(  # type: ignore
-        self,
-        x: int,
-        y: int,
-        z: int,
-        reverse: bool = False,
-        **kwargs: Any,
-    ) -> Tuple[ImageData, List[str]]:
+    def tile(self, x: int, y: int, z: int, reverse: bool=False, **kwargs: Any
+        ) ->Tuple[ImageData, List[str]]:
         """Get Tile from multiple observation."""
-        mosaic_assets = self.assets_for_tile(x, y, z)
-        if not mosaic_assets:
-            raise NoAssetFoundError(f"No assets found for tile {z}-{x}-{y}")
+        assets = self.assets_for_tile(x, y, z)
+        if not assets:
+            raise NoAssetFoundError(f"No assets found for tile {x}, {y}, {z}")
 
         if reverse:
-            mosaic_assets = list(reversed(mosaic_assets))
+            assets = list(reversed(assets))
 
-        def _reader(asset: str, x: int, y: int, z: int, **kwargs: Any) -> ImageData:
-            with self.reader(asset, tms=self.tms, **self.reader_options) as src_dst:
-                return src_dst.tile(x, y, z, **kwargs)
+        data = mosaic_reader(
+            assets,
+            self.reader,
+            reader_options=self.reader_options,
+            tile_x=x,
+            tile_y=y,
+            tile_z=z,
+            **kwargs,
+        )
 
-        return mosaic_reader(mosaic_assets, _reader, x, y, z, **kwargs)
+        return data, assets
 
     def point(
         self,
