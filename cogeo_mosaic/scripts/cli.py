@@ -99,8 +99,7 @@ def create(
         mosaicjson.attribution = attribution
 
     if output:
-        with MosaicBackend(output, mosaic_def=mosaicjson) as mosaic:
-            mosaic.write(overwrite=True)
+        pass
     else:
         click.echo(mosaicjson.model_dump_json(exclude_none=True))
 
