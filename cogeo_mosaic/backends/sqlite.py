@@ -333,7 +333,7 @@ class SQLiteBackend(BaseBackend):
             rows = self.db.execute(
                 f'SELECT quadkey FROM "{self.mosaic_name}";',
             ).fetchall()
-        return [r["quadkey"] for r in rows]
+        return [r["quadkey"][::-1] for r in rows]
 
     def _fetch_metadata(self) -> Dict:
         with self.db:
