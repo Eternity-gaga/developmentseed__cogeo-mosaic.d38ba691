@@ -265,11 +265,11 @@ class BaseBackend(BaseReader):
             List[str] of quadkeys
 
         """
-        mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
+        mosaic_tms = WEB_MERCATOR_TMS or self.mosaic_def.tilematrixset
 
         # get parent
         if tile.z > quadkey_zoom:
-            depth = tile.z - quadkey_zoom
+            depth = quadkey_zoom - tile.z
             for _ in range(depth):
                 tile = mosaic_tms.parent(tile)[0]
 
@@ -277,7 +277,7 @@ class BaseBackend(BaseReader):
 
         # get child
         elif tile.z < quadkey_zoom:
-            depth = quadkey_zoom - tile.z
+            depth = tile.z - quadkey_zoom
 
             tiles = [tile]
             for _ in range(depth):
