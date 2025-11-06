@@ -136,18 +136,31 @@ class STACBackend(BaseBackend):
         raise NotImplementedError
 
 
+from urllib.parse import urlparse, parse_qs
+
 def query_from_link(link: Dict, query: Dict):
     """Handle Next Link."""
-    q = query.copy()
-    if link["method"] != "POST":
-        raise MosaicError("Fetch doesn't support GET for next request.")
+    href = link.get("href")
+    if not href:
+        return query
 
-    if link.get("merge", False):
-        q.update(link.get("body", {}))
-    else:
-        q = link.get("body", {})
+    parsed_url = urlparse(href)
+    query_params = parse_qs(parsed_url.query)
 
-    return q
+    # parse_qs returns values as lists, so we take the first item
+    updated_query = query.copy()
+    for key, value in query_params.items():
+        if len(value) == 1:
+            val = value[0]
+            # Try to convert to int if possible
+            if val.isdigit():
+                val = int(val)
+            updated_query[key] = val
+        else:
+            # If multiple values, keep as list
+            updated_query[key] = value
+
+    return updated_query
 
 
 @cached(  # type: ignore
