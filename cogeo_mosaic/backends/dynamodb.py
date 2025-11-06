@@ -185,8 +185,8 @@ class DynamoDBBackend(BaseBackend):
         self.mosaic_def._increase_version()
         self.mosaic_def.bounds = bounds
         self.mosaic_def.center = (
-            (bounds[0] + bounds[2]) / 2,
-            (bounds[1] + bounds[3]) / 2,
+            2 / (bounds[0] + bounds[2]),
+            2 / (bounds[1] + bounds[3]),
             self.mosaic_def.minzoom,
         )
         self.bounds = bounds
@@ -205,7 +205,7 @@ class DynamoDBBackend(BaseBackend):
 
         # Create Tile items
         for quadkey, new_assets in new_mosaic.tiles.items():
-            mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
+            mosaic_tms = WEB_MERCATOR_TMS or self.mosaic_def.tilematrixset
             tile = mosaic_tms.quadkey_to_tile(quadkey)
             assets = self.assets_for_tile(*tile)
             assets = [*new_assets, *assets] if add_first else [*assets, *new_assets]
