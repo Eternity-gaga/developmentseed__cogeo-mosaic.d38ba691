@@ -89,29 +89,42 @@ class DynamoDBBackend(BaseBackend):
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
         key=lambda self: hashkey(self.input),
     )
-    def _read(self) -> MosaicJSON:  # type: ignore
+    def _read(self) ->MosaicJSON:
         """Get Mosaic definition info."""
-        meta = self._fetch_dynamodb(self._metadata_quadkey)
-        if not meta:
-            raise MosaicNotFoundError(
-                f"Mosaic {self.mosaic_name} not found in table {self.table_name}"
+        try:
+            resp = self.table.query(
+                KeyConditionExpression=Key("mosaicId").eq(self.mosaic_name)
             )
+        except ClientError as e:
+            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
+            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
+            raise exc(e.response["Error"]["Message"]) from e
 
-        # Numeric values are loaded from DynamoDB as Decimal types
-        # Convert maxzoom, minzoom, quadkey_zoom to int
-        for key in ["minzoom", "maxzoom", "quadkey_zoom"]:
-            if meta.get(key):
-                meta[key] = int(meta[key])
+        items = resp.get("Items", [])
+        if not items:
+            raise MosaicNotFoundError(f"Mosaic {self.mosaic_name} not found in {self.table_name}")
 
-        # Convert bounds, center to float
-        for key in ["bounds", "center"]:
-            if meta.get(key):
-                meta[key] = list(map(float, meta[key]))
+        metadata = None
+        tiles = {}
 
-        # Create pydantic class
-        # For now, a tiles key must exist
-        meta["tiles"] = {}
-        return MosaicJSON(**meta)
+        for item in items:
+            quadkey = item.get("quadkey")
+            if quadkey == self._metadata_quadkey:
+                metadata = item.copy()
+                # Remove keys not part of MosaicJSON model
+                metadata.pop("quadkey", None)
+                metadata.pop("mosaicId", None)
+            else:
+                tiles[quadkey] = item.get("assets", [])
+
+        if metadata is None:
+            raise MosaicNotFoundError(f"Metadata for mosaic {self.mosaic_name} not found in {self.table_name}")
+
+        # Create MosaicJSON from metadata and tiles
+        mosaic = MosaicJSON(**metadata)
+        mosaic.tiles = tiles
+
+        return mosaic
 
     def write(self, overwrite: bool = False, **kwargs: Any):
         """Write mosaicjson document to AWS DynamoDB.
