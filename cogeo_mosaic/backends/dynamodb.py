@@ -311,7 +311,7 @@ class DynamoDBBackend(BaseBackend):
         try:
             _ = self.table.table_status
             return True
-        except self.table.meta.client.exceptions.ResourceNotFoundException:
+        except Exception:
             return False
 
     def _mosaic_exists(self) -> bool:
