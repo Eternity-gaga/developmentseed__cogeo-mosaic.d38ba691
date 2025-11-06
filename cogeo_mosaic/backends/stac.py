@@ -175,18 +175,19 @@ def _fetch(  # noqa: C901
         stac_query.update({"limit": limit})
 
     def _stac_search(url: str, q: Dict):
+        """TODO: Implement this function"""
+        headers = {
+            "Content-Type": "application/json",
+            "Accept-Encoding": "gzip",
+            "Accept": "application/geo+json",
+        }
         try:
-            r = httpx.post(url, headers=headers, json=q)
-            r.raise_for_status()
-        except httpx.HTTPStatusError as e:
-            # post-flight errors
-            status_code = e.response.status_code
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
-            raise exc(e.response.content) from e
-        except httpx.RequestError as e:
-            # pre-flight errors
-            raise MosaicError(e.args[0].reason) from e
-        return r.json()
+            with httpx.Client() as client:
+                response = client.post(url, json=q, headers=headers)
+                response.raise_for_status()
+                return response.json()
+        except _HTTP_EXCEPTIONS as err:
+            raise MosaicError(f"STAC API request failed: {err}") from err
 
     page = 1
     while True:
