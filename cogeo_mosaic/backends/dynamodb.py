@@ -306,12 +306,12 @@ class DynamoDBBackend(BaseBackend):
             exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
             raise exc(e.response["Error"]["Message"]) from e
 
-    def _table_exists(self) -> bool:
+    def _table_exists(self) ->bool:
         """Check if the Table already exists."""
         try:
-            _ = self.table.table_status
+            self.client.meta.client.describe_table(TableName=self.table_name)
             return True
-        except self.table.meta.client.exceptions.ResourceNotFoundException:
+        except self.client.meta.client.exceptions.ResourceNotFoundException:
             return False
 
     def _mosaic_exists(self) -> bool:
