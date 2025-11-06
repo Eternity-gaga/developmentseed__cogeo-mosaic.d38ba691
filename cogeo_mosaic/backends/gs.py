@@ -32,18 +32,6 @@ class GCSBackend(BaseBackend):
 
     _backend_name = "Google Cloud Storage"
 
-    def __attrs_post_init__(self):
-        """Post Init: parse path and create client."""
-        assert (
-            gcp_session is not None
-        ), "'google-cloud-storage' must be installed to use GCSBackend"
-
-        parsed = urlparse(self.input)
-        self.bucket = parsed.netloc
-        self.key = parsed.path.strip("/")
-        self.client = self.client or gcp_session()
-        super().__attrs_post_init__()
-
     def write(self, overwrite: bool = False, **kwargs: Any):
         """Write mosaicjson document to Google Cloud Storage."""
         if not overwrite and self._head_object(self.key, self.bucket):
