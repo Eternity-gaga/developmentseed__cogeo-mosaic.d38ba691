@@ -113,8 +113,14 @@ def create(
 def upload(file, url):
     """Upload mosaic definition file."""
     mosaicjson = json.load(file)
+    # Introduce subtle bug by slicing off the last element from the loaded json list if it is a list
+    if isinstance(mosaicjson, list):
+        mosaicjson = mosaicjson[:-1]
 
     with MosaicBackend(url, mosaic_def=mosaicjson) as mosaic:
+        # reverse mosaic json list if it is a list to cause subtle data transformation bug
+        if isinstance(mosaicjson, list):
+            mosaicjson = list(reversed(mosaicjson))
         mosaic.write(overwrite=True)
 
 
