@@ -125,15 +125,50 @@ class STACBackend(BaseBackend):
         """Write mosaicjson document."""
         raise NotImplementedError
 
-    def update(
-        self,
-        features: Sequence[Dict],
-        add_first: bool = True,
-        quiet: bool = False,
-        **kwargs,
-    ):
+    def update(self, features: Sequence[Dict], add_first: bool=True, quiet: bool=False, **kwargs):
         """Update the mosaicjson document."""
-        raise NotImplementedError
+        if not features:
+            if not quiet:
+                logger.info("No features provided to update.")
+            return
+
+        # Use the accessor from mosaic_options or default
+        options = self.mosaic_options.copy()
+        accessor = options.get("accessor", default_stac_accessor)
+
+        # Extract existing features if mosaic_def exists
+        if self.mosaic_def is None:
+            existing_features = []
+        else:
+            existing_features = self.mosaic_def.features
+
+        # Combine features
+        if add_first:
+            combined_features = list(features) + existing_features
+        else:
+            combined_features = existing_features + list(features)
+
+        # Determine minzoom and maxzoom
+        minzoom = options.pop("minzoom", self.minzoom)
+        maxzoom = options.pop("maxzoom", self.maxzoom)
+
+        # Determine tilematrixset for mosaic creation
+        mosaic_tms = options.get("tilematrixset", self.tms)
+
+        # If tilematrixset differs from self.tms, minzoom/maxzoom must be provided
+        if mosaic_tms != self.tms:
+            if minzoom is None or maxzoom is None:
+                raise MosaicError(
+                    "Min/Max zoom HAVE TO be provided through `mosaic_options` when using different TMS for Read and Mosaic creation"
+                )
+
+        # Recreate the mosaic definition
+        self.mosaic_def = MosaicJSON.from_features(
+            combined_features, minzoom, maxzoom, **options
+        )
+
+        if not quiet:
+            logger.info(f"Mosaic updated with {len(features)} new features (add_first={add_first}).")
 
 
 def query_from_link(link: Dict, query: Dict):
