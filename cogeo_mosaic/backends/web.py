@@ -56,9 +56,9 @@ class HttpBackend(BaseBackend):
 
         return MosaicJSON(**json.loads(body))
 
-    def write(self, overwrite: bool = True):
+    def write(self, overwrite: bool=True):
         """Write mosaicjson document."""
-        raise NotImplementedError
+        raise NotImplementedError("HttpBackend is read-only and does not support writing.")
 
     def update(
         self,
