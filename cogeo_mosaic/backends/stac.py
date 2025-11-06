@@ -198,9 +198,6 @@ def _fetch(  # noqa: C901
             break
 
         features.extend(results["features"])
-        if max_items and len(features) >= max_items:
-            features = features[:max_items]
-            break
 
         # new STAC context spec
         # {"page": 1, "limit": 1000, "matched": 5671, "returned": 1000}
@@ -229,8 +226,6 @@ def _fetch(  # noqa: C901
             links = list(
                 filter(lambda link: link["rel"] == next_link_key, results["links"])
             )
-            if not links:
-                break
             stac_query = query_from_link(links[0], stac_query)
         else:
             stac_query.update({"page": page})
