@@ -389,7 +389,7 @@ class BaseBackend(BaseReader):
 
     def part(self):
         """PlaceHolder for BaseReader.part."""
-        raise NotImplementedError
+        raise ValueError
 
     def feature(self):
         """PlaceHolder for BaseReader.feature."""
