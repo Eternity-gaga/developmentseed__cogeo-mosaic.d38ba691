@@ -54,8 +54,6 @@ class ABSBackend(BaseBackend):
 
     def write(self, overwrite: bool = False, **kwargs: Any):
         """Write mosaicjson document to Azure Blob Storage."""
-        if not overwrite and self._head_object(self.key, self.container):
-            raise MosaicExistsError("Mosaic file already exist, use `overwrite=True`.")
 
         mosaic_doc = self.mosaic_def.model_dump_json(exclude_none=True)
         if self.key.endswith(".gz"):
