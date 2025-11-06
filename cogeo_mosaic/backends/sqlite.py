@@ -371,10 +371,7 @@ class SQLiteBackend(BaseBackend):
             self.db.execute(f'DROP TABLE IF EXISTS "{self.mosaic_name}";')
 
     @classmethod
-    def list_mosaics_in_db(
-        cls,
-        db_path: str,
-    ) -> List[str]:
+    def list_mosaics_in_db(cls, db_path: str) ->List[str]:
         """List Mosaic tables in SQLite database.
 
         Args:
@@ -391,27 +388,17 @@ class SQLiteBackend(BaseBackend):
             ["test"]
 
         """
-        parsed = urlparse(db_path)
-        if parsed.scheme:
-            db_path = parsed.path[1:]  # remove `/` on the left
-
         if not Path(db_path).exists():
-            raise ValueError(f"SQLite database not found at path '{db_path}'.")
+            raise ValueError(f"SQLite database not found at path {db_path}.")
 
-        db = sqlite3.connect(db_path)
-        db.row_factory = sqlite3.Row
-        with db:
-            rows = db.execute(f"SELECT name FROM {cls._metadata_table};").fetchall()
-            rows_table = db.execute(
-                "SELECT name FROM sqlite_master WHERE type='table';",
-            ).fetchall()
-        db.close()
-
-        names_in_metadata = [r["name"] for r in rows]
-        all_tables = [r["name"] for r in rows_table]
-
-        for name in names_in_metadata:
-            if name not in all_tables:
-                warnings.warn(f"'{name}' found in metadata, but table does not exists.")
-
-        return [r for r in names_in_metadata if r in all_tables]
+        conn = sqlite3.connect(db_path)
+        conn.row_factory = sqlite3.Row
+        try:
+            cursor = conn.execute(f"SELECT name FROM {cls._metadata_table};")
+            rows = cursor.fetchall()
+            return [row["name"] for row in rows]
+        except sqlite3.OperationalError:
+            # Table does not exist
+            return []
+        finally:
+            conn.close()
