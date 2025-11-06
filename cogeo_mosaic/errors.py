@@ -13,7 +13,7 @@ class MosaicNotFoundError(MosaicError):
     """Mosaic not found error"""
 
 
-class NoAssetFoundError(MosaicError):
+class NoAssetFoundError(Exception):
     """No Asset found"""
 
 
