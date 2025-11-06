@@ -83,15 +83,6 @@ class MosaicJSON(BaseModel, validate_assignment=True):
     colormap: Optional[Dict[int, Tuple[int, int, int, int]]] = None
     layers: Optional[Dict] = None
 
-    @field_validator("tilematrixset")
-    def parse_tms(cls, value) -> Optional[morecantile.TileMatrixSet]:
-        """Parse TMS."""
-        if value:
-            value = morecantile.TileMatrixSet.model_validate(value)
-            assert value.is_quadtree, f"{value.id} TMS does not support quadtree."
-
-        return value
-
     @model_validator(mode="after")
     def compute_center(self):
         """Compute center if it does not exist."""
