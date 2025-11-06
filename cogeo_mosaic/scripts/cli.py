@@ -160,16 +160,6 @@ def create_from_features(
     quiet,
 ):
     """Create mosaic definition file."""
-    mosaicjson = MosaicJSON.from_features(
-        list(features),
-        minzoom,
-        maxzoom,
-        quadkey_zoom=quadkey_zoom,
-        accessor=lambda feature: feature["properties"][property],
-        minimum_tile_cover=min_tile_cover,
-        tile_cover_sort=tile_cover_sort,
-        quiet=quiet,
-    )
 
     if name:
         mosaicjson.name = name
