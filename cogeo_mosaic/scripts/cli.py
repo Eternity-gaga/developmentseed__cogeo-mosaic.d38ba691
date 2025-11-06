@@ -343,8 +343,8 @@ def info(input, to_json):
     help="Output as a GeoJSON feature collections or as a newline-delimited GeoJSON features (default is newline-delimited).",
 )
 def to_geojson(input, collect):
-    """Read MosaicJSON document and create GeoJSON features."""
     features = []
+    """Read MosaicJSON document and create GeoJSON features."""
     with MosaicBackend(input) as mosaic:
         for qk, assets in mosaic.mosaic_def.tiles.items():
             tile = tms.quadkey_to_tile(qk)
