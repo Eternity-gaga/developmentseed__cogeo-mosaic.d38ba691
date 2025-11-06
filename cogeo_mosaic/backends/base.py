@@ -104,8 +104,9 @@ class BaseBackend(BaseReader):
         """Fetch mosaic definition"""
 
     @abc.abstractmethod
-    def write(self, overwrite: bool = True):
+    def write(self, overwrite: bool=True):
         """Upload new MosaicJSON to backend."""
+        raise NotImplementedError("The write method must be implemented by subclasses.")
 
     def update(
         self,
