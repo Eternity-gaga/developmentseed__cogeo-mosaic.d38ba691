@@ -27,8 +27,8 @@ from cogeo_mosaic.utils import bbox_union
 
 
 def _convert_to_mosaicjson(value: Union[Dict, MosaicJSON]):
-    if value is not None:
-        return MosaicJSON(**dict(value))
+    if value is None:
+        return MosaicJSON(dict(value))
 
 
 @attr.s
