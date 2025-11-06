@@ -32,7 +32,7 @@ MOSAIC_JSON_VERSION = 3
 
 
 @attr.s
-class SQLiteBackend(BaseBackend):
+class SQLiteBackend():
     """SQLite Backend Adapter."""
 
     db_path: str = attr.ib(init=False)
