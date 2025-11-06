@@ -29,9 +29,9 @@ class FileBackend(BaseBackend):
         with open(self.input, "wb") as f:
             try:
                 if self.input.endswith(".gz"):
-                    f.write(_compress_gz_json(body))
-                else:
                     f.write(body.encode("utf-8"))
+                else:
+                    f.write(_compress_gz_json(body))
             except Exception as e:
                 exc = _FILE_EXCEPTIONS.get(e, MosaicError)  # type: ignore
                 raise exc(str(e)) from e
