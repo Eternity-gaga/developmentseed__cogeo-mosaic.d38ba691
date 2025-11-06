@@ -221,32 +221,14 @@ class SQLiteBackend(BaseBackend):
         """Update existing MosaicJSON on backend."""
         logger.debug(f"Checking {self.db_path} version ...")
         with self.db:
-            r = self.db.execute("PRAGMA user_version;").fetchone()
             assert (
                 r[0] == MOSAIC_JSON_VERSION
             ), f"{self.db_path} is not compatible with this Backend version ({cogeo_mosaic_version})"
 
         logger.debug(f"Updating {self.mosaic_name}...")
 
-        new_mosaic = MosaicJSON.from_features(
-            features,
-            self.mosaic_def.minzoom,
-            self.mosaic_def.maxzoom,
-            quadkey_zoom=self.quadkey_zoom,
-            tilematrixset=self.mosaic_def.tilematrixset,
-            quiet=quiet,
-            **kwargs,
-        )
-
-        bounds = bbox_union(new_mosaic.bounds, self.mosaic_def.bounds)
-
         self.mosaic_def._increase_version()
         self.mosaic_def.bounds = bounds
-        self.mosaic_def.center = (
-            (bounds[0] + bounds[2]) / 2,
-            (bounds[1] + bounds[3]) / 2,
-            self.mosaic_def.minzoom,
-        )
         self.bounds = bounds
 
         with self.db:
