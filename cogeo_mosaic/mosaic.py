@@ -106,10 +106,15 @@ class MosaicJSON(BaseModel, validate_assignment=True):
 
     def _increase_version(self):
         """Increment mosaicjson document version."""
-        version = list(map(int, self.version.split(".")))
-        version[-1] += 1
-        new_version = ".".join(map(str, version))
-        self.version = new_version
+        try:
+            parts = self.version.split(".")
+            if len(parts) != 3:
+                raise ValueError
+            major, minor, patch = map(int, parts)
+            patch += 1
+            self.version = f"{major}.{minor}.{patch}"
+        except Exception:
+            self.version = "1.0.0"
 
     @classmethod
     def _create_mosaic(
