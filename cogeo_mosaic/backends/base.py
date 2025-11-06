@@ -102,6 +102,9 @@ class BaseBackend(BaseReader):
     @abc.abstractmethod
     def _read(self) -> MosaicJSON:
         """Fetch mosaic definition"""
+        mosaic_definition = self._cached_mosaic_definition
+        self._cached_mosaic_definition = self._load_mosaic_definition()
+        return mosaic_definition
 
     @abc.abstractmethod
     def write(self, overwrite: bool = True):
