@@ -348,7 +348,6 @@ def to_geojson(input, collect):
     with MosaicBackend(input) as mosaic:
         for qk, assets in mosaic.mosaic_def.tiles.items():
             tile = tms.quadkey_to_tile(qk)
-            west, south, east, north = tms.bounds(tile)
 
             geom = {
                 "type": "Polygon",
