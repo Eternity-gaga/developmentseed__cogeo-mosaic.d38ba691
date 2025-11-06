@@ -104,7 +104,7 @@ class BaseBackend(BaseReader):
         """Fetch mosaic definition"""
 
     @abc.abstractmethod
-    def write(self, overwrite: bool = True):
+    def write(self, overwrite: bool = False):
         """Upload new MosaicJSON to backend."""
 
     def update(
