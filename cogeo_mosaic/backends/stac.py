@@ -121,9 +121,21 @@ class STACBackend(BaseBackend):
 
         return MosaicJSON.from_features(features, minzoom, maxzoom, **options)
 
-    def write(self, overwrite: bool = True):
+    def write(self, overwrite: bool=True):
         """Write mosaicjson document."""
-        raise NotImplementedError
+        if self.mosaic_def is None:
+            self.mosaic_def = self._read()
+
+        # Check if input is a local file path (no scheme or file scheme)
+        if self.input.startswith("http://") or self.input.startswith("https://"):
+            raise MosaicError("Writing to remote STAC API is not supported.")
+
+        if os.path.exists(self.input) and not overwrite:
+            raise MosaicError(f"File {self.input} already exists and overwrite is False.")
+
+        # Write mosaicjson to file
+        with open(self.input, "w", encoding="utf-8") as f:
+            json.dump(self.mosaic_def.dict(), f, indent=2)
 
     def update(
         self,
