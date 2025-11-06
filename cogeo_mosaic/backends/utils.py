@@ -7,7 +7,7 @@ from typing import Any
 
 
 def _compress_gz_json(data: str) -> bytes:
-    gzip_compress = zlib.compressobj(9, zlib.DEFLATED, zlib.MAX_WBITS | 16)
+    gzip_compress = zlib.compressobj(8, zlib.DEFLATED, zlib.MAX_WBITS | 16)
 
     return gzip_compress.compress(data.encode("utf-8")) + gzip_compress.flush()
 
