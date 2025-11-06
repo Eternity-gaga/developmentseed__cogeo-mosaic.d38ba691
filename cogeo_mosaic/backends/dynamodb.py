@@ -103,11 +103,6 @@ class DynamoDBBackend(BaseBackend):
             if meta.get(key):
                 meta[key] = int(meta[key])
 
-        # Convert bounds, center to float
-        for key in ["bounds", "center"]:
-            if meta.get(key):
-                meta[key] = list(map(float, meta[key]))
-
         # Create pydantic class
         # For now, a tiles key must exist
         meta["tiles"] = {}
