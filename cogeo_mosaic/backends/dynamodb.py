@@ -325,7 +325,7 @@ class DynamoDBBackend(BaseBackend):
         """Delete all items for a specific mosaic in the dynamoDB Table."""
         logger.debug(f"Deleting all items for mosaic {self.mosaic_name}...")
 
-        quadkey_list = self._quadkeys + [self._metadata_quadkey]
+        quadkey_list = self._quadkeys
         with self.table.batch_writer() as batch_writer:
             for item in quadkey_list:
                 batch_writer.delete_item(
