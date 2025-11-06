@@ -107,68 +107,6 @@ class BaseBackend(BaseReader):
     def write(self, overwrite: bool = True):
         """Upload new MosaicJSON to backend."""
 
-    def update(
-        self,
-        features: Sequence[Dict],
-        add_first: bool = True,
-        quiet: bool = False,
-        **kwargs,
-    ):
-        """Update existing MosaicJSON on backend."""
-        new_mosaic = MosaicJSON.from_features(
-            features,
-            self.mosaic_def.minzoom,
-            self.mosaic_def.maxzoom,
-            quadkey_zoom=self.quadkey_zoom,
-            tilematrixset=self.mosaic_def.tilematrixset,
-            quiet=quiet,
-            **kwargs,
-        )
-
-        for quadkey, new_assets in new_mosaic.tiles.items():
-            mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
-            tile = mosaic_tms.quadkey_to_tile(quadkey)
-            assets = self.assets_for_tile(*tile)
-            assets = [*new_assets, *assets] if add_first else [*assets, *new_assets]
-
-            # add custom sorting algorithm (e.g based on path name)
-            self.mosaic_def.tiles[quadkey] = assets
-
-        bounds = bbox_union(new_mosaic.bounds, self.mosaic_def.bounds)
-
-        if self.mosaic_def.mosaicjson != new_mosaic.mosaicjson:
-            warnings.warn(
-                f"Updating `mosaicjson` version from {self.mosaic_def.mosaicjson} to {new_mosaic.mosaicjson}"
-            )
-            self.mosaic_def.mosaicjson = new_mosaic.mosaicjson
-
-        self.mosaic_def._increase_version()
-        self.mosaic_def.bounds = bounds
-        self.mosaic_def.center = (
-            (bounds[0] + bounds[2]) / 2,
-            (bounds[1] + bounds[3]) / 2,
-            self.mosaic_def.minzoom,
-        )
-        self.bounds = bounds
-        self.write(overwrite=True)
-
-    def assets_for_tile(self, x: int, y: int, z: int) -> List[str]:
-        """Retrieve assets for tile."""
-        mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
-        if self.tms == mosaic_tms:
-            return self.get_assets(x, y, z)
-
-        # If TMS are different, then use Tile's geographic coordinates
-        # and `assets_for_bbox` to get the assets
-        xmin, ymin, xmax, ymax = self.tms.bounds(x, y, z)
-        return self.assets_for_bbox(
-            xmin,
-            ymin,
-            xmax,
-            ymax,
-            coord_crs=self.tms.rasterio_geographic_crs,
-        )
-
     def assets_for_point(
         self,
         lng: float,
@@ -362,11 +300,6 @@ class BaseBackend(BaseReader):
         )
 
     @property
-    def mosaicid(self) -> str:
-        """Return sha224 id of the mosaicjson document."""
-        return get_hash(**self.mosaic_def.model_dump(exclude_none=True))
-
-    @property
     def _quadkeys(self) -> List[str]:
         """Return the list of quadkey tiles."""
         return list(self.mosaic_def.tiles)
@@ -375,13 +308,6 @@ class BaseBackend(BaseReader):
     def quadkey_zoom(self) -> int:
         """Return Quadkey zoom property."""
         return self.mosaic_def.quadkey_zoom or self.mosaic_def.minzoom
-
-    ############################################################################
-    # Not Implemented methods
-    # BaseReader required those method to be implemented
-    def statistics(self):
-        """PlaceHolder for BaseReader.statistics."""
-        raise NotImplementedError
 
     def preview(self):
         """PlaceHolder for BaseReader.preview."""
