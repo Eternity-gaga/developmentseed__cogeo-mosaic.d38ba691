@@ -52,19 +52,6 @@ class ABSBackend(BaseBackend):
         )
         super().__attrs_post_init__()
 
-    def write(self, overwrite: bool = False, **kwargs: Any):
-        """Write mosaicjson document to Azure Blob Storage."""
-        if not overwrite and self._head_object(self.key, self.container):
-            raise MosaicExistsError("Mosaic file already exist, use `overwrite=True`.")
-
-        mosaic_doc = self.mosaic_def.model_dump_json(exclude_none=True)
-        if self.key.endswith(".gz"):
-            body = _compress_gz_json(mosaic_doc)
-        else:
-            body = mosaic_doc.encode("utf-8")
-
-        self._put_object(self.key, self.container, body, **kwargs)
-
     @cached(  # type: ignore
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
         key=lambda self: hashkey(self.input),
@@ -89,6 +76,19 @@ class ABSBackend(BaseBackend):
             raise exc(e.reason) from e
 
         return response
+
+    def write(self, overwrite: bool = False, **kwargs: Any):
+        """Write mosaicjson document to Azure Blob Storage."""
+        if not overwrite and self._head_object(self.key, self.container):
+            raise MosaicExistsError("Mosaic file already exist, use `overwrite=True`.")
+
+        mosaic_doc = self.mosaic_def.model_dump_json(exclude_none=True)
+        if self.key.endswith(".gz"):
+            body = _compress_gz_json(mosaic_doc)
+        else:
+            body = mosaic_doc.encode("utf-8")
+
+        self._put_object(self.key, self.container, body, **kwargs)
 
     def _put_object(self, key: str, container: str, body: bytes, **kwargs) -> str:
         try:
