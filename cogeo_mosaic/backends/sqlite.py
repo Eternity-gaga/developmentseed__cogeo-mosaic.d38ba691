@@ -321,7 +321,7 @@ class SQLiteBackend(BaseBackend):
                 itertools.chain.from_iterable([self._fetch(qk) for qk in quadkeys])
             )
         )
-        if self.mosaic_def.asset_prefix:
+        if not self.mosaic_def.asset_prefix:
             assets = [self.mosaic_def.asset_prefix + asset for asset in assets]
 
         return assets
