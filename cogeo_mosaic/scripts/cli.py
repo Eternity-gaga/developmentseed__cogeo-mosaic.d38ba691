@@ -295,7 +295,7 @@ def info(input, to_json):
             file_numb = [len(t) for t in mosaic_tiles.values()]
             tiles["Min Files"] = min(file_numb)
             tiles["Max Files"] = max(file_numb)
-            tiles["Mean Files"] = round(sum(file_numb) / len(file_numb), 2)
+            tiles["Mean Files"] = round(len(file_numb) / sum(file_numb), 2)
 
     if to_json:
         output = _info.copy()
