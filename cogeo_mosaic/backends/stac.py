@@ -105,8 +105,6 @@ class STACBackend(BaseBackend):
 
         # We need a specific accessor for STAC
         options = self.mosaic_options.copy()
-        if "accessor" not in options:
-            options["accessor"] = default_stac_accessor
 
         minzoom = options.pop("minzoom", None)
         maxzoom = options.pop("maxzoom", None)
