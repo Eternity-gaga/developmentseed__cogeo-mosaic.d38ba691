@@ -297,14 +297,16 @@ class DynamoDBBackend(BaseBackend):
                     batch.put_item(item)
 
     def _fetch_dynamodb(self, quadkey: str) -> Dict:
+        """Fetch an item from DynamoDB table for the given quadkey."""
         try:
-            return self.table.get_item(
+            response = self.table.get_item(
                 Key={"mosaicId": self.mosaic_name, "quadkey": quadkey}
-            ).get("Item", {})
+            )
         except ClientError as e:
-            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
-            raise exc(e.response["Error"]["Message"]) from e
+            logger.error(f"Error fetching quadkey {quadkey} from DynamoDB: {e}")
+            return {}
+
+        return response.get("Item", {})
 
     def _table_exists(self) -> bool:
         """Check if the Table already exists."""
