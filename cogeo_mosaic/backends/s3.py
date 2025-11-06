@@ -45,13 +45,16 @@ class S3Backend(BaseBackend):
     def write(self, overwrite: bool = False, **kwargs: Any):
         """Write mosaicjson document to AWS S3."""
         if not overwrite and self._head_object(self.key, self.bucket):
-            raise MosaicExistsError("Mosaic file already exist, use `overwrite=True`.")
+            raise MosaicExistsError(f"MosaicJSON already exists at s3://{self.bucket}/{self.key}")
 
-        mosaic_doc = self.mosaic_def.model_dump_json(exclude_none=True)
+        # Serialize the mosaic JSON to a JSON string
+        body = json.dumps(self.mosaic.dict())
+
+        # Compress if the key ends with .gz
         if self.key.endswith(".gz"):
-            body = _compress_gz_json(mosaic_doc)
+            body = _compress_gz_json(body)
         else:
-            body = mosaic_doc.encode("utf-8")
+            body = body.encode("utf-8")
 
         self._put_object(self.key, self.bucket, body, **kwargs)
 
