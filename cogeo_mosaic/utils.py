@@ -33,11 +33,11 @@ def _filter_futures(tasks):
     Successful task's result
 
     """
-    for future in tasks:
+    for task in tasks:
         try:
-            yield future.result()
-        except Exception as err:
-            logger.warning(str(err))
+            yield task.result()
+        except Exception:
+            # Ignore futures that raised exceptions
             pass
 
 
