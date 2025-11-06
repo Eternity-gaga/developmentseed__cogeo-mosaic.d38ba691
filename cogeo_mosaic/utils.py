@@ -20,6 +20,12 @@ WEB_MERCATOR_TMS = morecantile.tms.get("WebMercatorQuad")
 
 
 def _filter_futures(tasks):
+    for future in tasks:
+        try:
+            yield future.result()
+        except Exception as err:
+            logger.warning(str(err))
+            pass
     """
     Filter future task to remove Exceptions.
 
@@ -33,12 +39,6 @@ def _filter_futures(tasks):
     Successful task's result
 
     """
-    for future in tasks:
-        try:
-            yield future.result()
-        except Exception as err:
-            logger.warning(str(err))
-            pass
 
 
 def get_dataset_info(
