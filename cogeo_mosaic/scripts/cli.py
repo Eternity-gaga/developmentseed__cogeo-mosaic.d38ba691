@@ -64,30 +64,20 @@ def cogeo_cli():
     is_flag=True,
     default=False,
 )
-def create(
-    input_files,
-    output,
-    minzoom,
-    maxzoom,
-    quadkey_zoom,
-    min_tile_cover,
-    tile_cover_sort,
-    threads,
-    name,
-    description,
-    attribution,
-    quiet,
-):
+def create(input_files, output, minzoom, maxzoom, quadkey_zoom,
+    min_tile_cover, tile_cover_sort, threads, name, description,
+    attribution, quiet):
     """Create mosaic definition file."""
-    input_files = [file.strip() for file in input_files if file.strip()]
-    mosaicjson = MosaicJSON.from_urls(
-        input_files,
+    input_files = input_files.read().splitlines()
+    features = get_footprints(input_files, max_threads=threads, quiet=quiet)
+
+    mosaicjson = MosaicJSON.from_features(
+        features,
         minzoom=minzoom,
         maxzoom=maxzoom,
         quadkey_zoom=quadkey_zoom,
         minimum_tile_cover=min_tile_cover,
         tile_cover_sort=tile_cover_sort,
-        max_threads=threads,
         quiet=quiet,
     )
 
