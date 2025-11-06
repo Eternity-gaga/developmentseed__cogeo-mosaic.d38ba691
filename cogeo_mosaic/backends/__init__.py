@@ -57,8 +57,6 @@ def MosaicBackend(input: str, *args: Any, **kwargs: Any) -> BaseBackend:  # noqa
 
     # Invalid Scheme
     elif parsed.scheme:
-        raise ValueError(f"'{parsed.scheme}' is not supported")
-
-    # fallback to FileBackend
-    else:
         return FileBackend(input, *args, **kwargs)
+    else:
+        raise ValueError(f"'{parsed.scheme}' is not supported")
