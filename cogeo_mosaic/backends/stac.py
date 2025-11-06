@@ -154,85 +154,69 @@ def query_from_link(link: Dict, query: Dict):
     TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
     key=lambda url, query, **kwargs: hashkey(url, json.dumps(query), **kwargs),
 )
-def _fetch(  # noqa: C901
-    stac_url: str,
-    query: Dict,
-    max_items: Optional[int] = None,
-    next_link_key: Optional[str] = None,
-    limit: int = 500,
-) -> List[Dict]:
+def _fetch(stac_url: str, query: Dict, max_items: Optional[int]=None,
+    next_link_key: Optional[str]=None, limit: int=500) ->List[Dict]:
     """Call STAC API."""
-    features: List[Dict] = []
-    stac_query = query.copy()
+    features = []
+    q = query.copy()
+    q["limit"] = limit
 
-    headers = {
-        "Content-Type": "application/json",
-        "Accept-Encoding": "gzip",
-        "Accept": "application/geo+json",
-    }
+    url = stac_url
 
-    if "limit" not in stac_query:
-        stac_query.update({"limit": limit})
+    try:
+        while True:
+            with httpx.Client() as client:
+                response = client.post(url, json=q)
+                response.raise_for_status()
+                data = response.json()
 
-    def _stac_search(url: str, q: Dict):
-        try:
-            r = httpx.post(url, headers=headers, json=q)
-            r.raise_for_status()
-        except httpx.HTTPStatusError as e:
-            # post-flight errors
-            status_code = e.response.status_code
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
-            raise exc(e.response.content) from e
-        except httpx.RequestError as e:
-            # pre-flight errors
-            raise MosaicError(e.args[0].reason) from e
-        return r.json()
+            page_features = data.get("features", [])
+            features.extend(page_features)
 
-    page = 1
-    while True:
-        logger.debug(f"Fetching page {page}")
-        logger.debug("query: " + json.dumps(stac_query))
-
-        results = _stac_search(stac_url, stac_query)
-        if not results.get("features"):
-            break
-
-        features.extend(results["features"])
-        if max_items and len(features) >= max_items:
-            features = features[:max_items]
-            break
-
-        # new STAC context spec
-        # {"page": 1, "limit": 1000, "matched": 5671, "returned": 1000}
-        # SAT-API META
-        # {"page": 4, "limit": 100, "found": 350, "returned": 50}
-        ctx = results.get("context", results.get("meta"))
-        matched = ctx.get("matched", ctx.get("found"))
-
-        logger.debug(json.dumps(ctx))
-        # Check if there is more data to fetch
-        if matched <= ctx["returned"]:
-            break
-
-        # We shouldn't fetch more item than matched
-        if len(features) == matched:
-            break
-
-        if len(features) > matched:
-            raise MosaicError(
-                "Something weird is going on, please open an issue in https://github.com/developmentseed/cogeo-mosaic"
-            )
-        page += 1
-
-        # https://github.com/radiantearth/stac-api-spec/blob/master/api-spec.md#paging-extension
-        if next_link_key:
-            links = list(
-                filter(lambda link: link["rel"] == next_link_key, results["links"])
-            )
-            if not links:
+            if max_items is not None and len(features) >= max_items:
+                features = features[:max_items]
                 break
-            stac_query = query_from_link(links[0], stac_query)
-        else:
-            stac_query.update({"page": page})
+
+            if not next_link_key:
+                break
+
+            # Find next link in response
+            next_link = None
+            # next_link_key can be a dot-separated path, e.g. "links.next"
+            # but here we assume it's a key in the root dict or nested dicts
+            # We'll support simple dot notation:
+            keys = next_link_key.split(".")
+            next_link_data = data
+            for k in keys:
+                if isinstance(next_link_data, dict) and k in next_link_data:
+                    next_link_data = next_link_data[k]
+                else:
+                    next_link_data = None
+                    break
+
+            if not next_link_data:
+                break
+
+            # next_link_data can be a dict or list of dicts, find the link with rel == "next"
+            if isinstance(next_link_data, list):
+                next_link = next((link for link in next_link_data if link.get("rel") == "next"), None)
+            elif isinstance(next_link_data, dict):
+                # If the dict itself has rel == "next", use it, else try to find in links
+                if next_link_data.get("rel") == "next":
+                    next_link = next_link_data
+                else:
+                    # Try to find in links key if present
+                    links = next_link_data.get("links", [])
+                    next_link = next((link for link in links if link.get("rel") == "next"), None)
+
+            if not next_link:
+                break
+
+            # Update query for next request
+            q = query_from_link(next_link, q)
+            url = next_link.get("href", url)
+
+    except _HTTP_EXCEPTIONS as e:
+        raise MosaicError(f"Error fetching STAC API: {e}") from e
 
     return features
