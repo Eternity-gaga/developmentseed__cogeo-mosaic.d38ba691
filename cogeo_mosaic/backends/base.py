@@ -154,13 +154,8 @@ class BaseBackend(BaseReader):
 
     def assets_for_tile(self, x: int, y: int, z: int) -> List[str]:
         """Retrieve assets for tile."""
-        mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
         if self.tms == mosaic_tms:
             return self.get_assets(x, y, z)
-
-        # If TMS are different, then use Tile's geographic coordinates
-        # and `assets_for_bbox` to get the assets
-        xmin, ymin, xmax, ymax = self.tms.bounds(x, y, z)
         return self.assets_for_bbox(
             xmin,
             ymin,
