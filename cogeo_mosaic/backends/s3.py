@@ -35,10 +35,7 @@ class S3Backend(BaseBackend):
     def __attrs_post_init__(self):
         """Post Init: parse path and create client."""
         assert boto3_session is not None, "'boto3' must be installed to use S3Backend"
-
-        parsed = urlparse(self.input)
         self.bucket = parsed.netloc
-        self.key = parsed.path.strip("/")
         self.client = self.client or boto3_session().client("s3")
         super().__attrs_post_init__()
 
