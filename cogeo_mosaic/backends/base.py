@@ -74,30 +74,38 @@ class BaseBackend(BaseReader):
 
     def __attrs_post_init__(self):
         """Post Init: if not passed in init, try to read from self.input."""
-        self.mosaic_def = self.mosaic_def or self._read()
-        self.bounds = self.mosaic_def.bounds
+        if self.mosaic_def is None:
+            self.mosaic_def = self._read()
 
-        # in order to keep support for old mosaic document we assume the default TMS to be WebMercatorQuad
-        mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
-
-        # By mosaic definition, its `bounds` is defined using the mosaic's TMS
-        # Geographic CRS so we define both `crs` and `geographic_crs` using the mosaic
-        # TMS geographic_crs.
-        self.crs = mosaic_tms.rasterio_geographic_crs
-        self.geographic_crs = mosaic_tms.rasterio_geographic_crs
-
-        # if we open the Mosaic with a TMS which is not the mosaic TMS
-        # the min/max zoom will default to the TMS (read) zooms
-        # except if min/max zoom are passed by the user
+        # Set minzoom and maxzoom if not provided
         if self.minzoom is None:
-            self.minzoom = (
-                self.mosaic_def.minzoom if mosaic_tms == self.tms else self.tms.minzoom
-            )
+            if self.mosaic_def.minzoom is not None:
+                self.minzoom = self.mosaic_def.minzoom
+            else:
+                self.minzoom = self.tms.minzoom
 
         if self.maxzoom is None:
-            self.maxzoom = (
-                self.mosaic_def.maxzoom if mosaic_tms == self.tms else self.tms.maxzoom
-            )
+            if self.mosaic_def.maxzoom is not None:
+                self.maxzoom = self.mosaic_def.maxzoom
+            else:
+                self.maxzoom = self.tms.maxzoom
+
+        # Set bounds and crs from mosaic_def
+        if self.mosaic_def.bounds is not None:
+            self.bounds = self.mosaic_def.bounds
+        else:
+            self.bounds = (-180, -90, 180, 90)
+
+        if self.mosaic_def.tilematrixset is not None:
+            self.crs = self.mosaic_def.tilematrixset.rasterio_crs
+        else:
+            self.crs = WGS84_CRS
+
+        # geographic_crs is always WGS84
+        self.geographic_crs = WGS84_CRS
+
+        if self._file_byte_size is None:
+            self._file_byte_size = 0
 
     @abc.abstractmethod
     def _read(self) -> MosaicJSON:
