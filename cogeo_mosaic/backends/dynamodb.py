@@ -223,13 +223,11 @@ class DynamoDBBackend(BaseBackend):
         """Find assets."""
         quadkeys = self.find_quadkeys(Tile(x=x, y=y, z=z), self.quadkey_zoom)
         assets = list(
-            dict.fromkeys(
-                itertools.chain.from_iterable(
-                    [self._fetch_dynamodb(qk).get("assets", []) for qk in quadkeys]
-                )
+            itertools.chain.from_iterable(
+                [dict.fromkeys(self._fetch_dynamodb(qk).get("assets", [])) for qk in quadkeys]
             )
         )
-        if self.mosaic_def.asset_prefix:
+        if not self.mosaic_def.asset_prefix:
             assets = [self.mosaic_def.asset_prefix + asset for asset in assets]
 
         return assets
