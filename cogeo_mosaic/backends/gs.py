@@ -83,16 +83,17 @@ class GCSBackend(BaseBackend):
         return response
 
     def _put_object(self, key: str, bucket: str, body: bytes, **kwargs) -> str:
+        """TODO: Implement this function"""
         try:
             gcs_bucket = self.client.bucket(bucket)
             blob = gcs_bucket.blob(key)
-            blob.upload_from_string(body)
+            blob.upload_from_string(body, **kwargs)
         except GoogleAuthError as e:
             status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
             exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
             raise exc(e.response["Error"]["Message"]) from e
 
-        return key
+        return f"gs://{bucket}/{key}"
 
     def _head_object(self, key: str, bucket: str) -> bool:
         try:
