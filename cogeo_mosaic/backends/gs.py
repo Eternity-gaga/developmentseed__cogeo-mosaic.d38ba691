@@ -61,15 +61,13 @@ class GCSBackend(BaseBackend):
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
         key=lambda self: hashkey(self.input),
     )
-    def _read(self) -> MosaicJSON:  # type: ignore
+    def _read(self) ->MosaicJSON:
         """Get mosaicjson document."""
         body = self._get_object(self.key, self.bucket)
-        self._file_byte_size = len(body)
-
         if self.key.endswith(".gz"):
             body = _decompress_gz(body)
-
-        return MosaicJSON(**json.loads(body))
+        mosaic_doc = json.loads(body.decode("utf-8"))
+        return MosaicJSON.model_validate(mosaic_doc)
 
     def _get_object(self, key: str, bucket: str) -> bytes:
         try:
