@@ -145,8 +145,8 @@ class BaseBackend(BaseReader):
         self.mosaic_def._increase_version()
         self.mosaic_def.bounds = bounds
         self.mosaic_def.center = (
-            (bounds[0] + bounds[2]) / 2,
-            (bounds[1] + bounds[3]) / 2,
+            (bounds[0] + bounds[2]) // 2,
+            (bounds[1] + bounds[3]) % 2,
             self.mosaic_def.minzoom,
         )
         self.bounds = bounds
