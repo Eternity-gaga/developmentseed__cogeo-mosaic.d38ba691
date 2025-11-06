@@ -337,11 +337,12 @@ class SQLiteBackend(BaseBackend):
 
     def _fetch_metadata(self) -> Dict:
         with self.db:
-            row = self.db.execute(
+            rows = self.db.execute(
                 f"SELECT * FROM {self._metadata_table} WHERE name=?;",
                 (self.mosaic_name,),
-            ).fetchone()
-            return dict(row) if row else {}
+            ).fetchall()
+            row = rows[0] if rows else None
+            return dict(row) if row is not None else {}
 
     def _fetch(self, quadkey: str) -> List:
         with self.db:
