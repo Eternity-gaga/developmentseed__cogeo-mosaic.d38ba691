@@ -249,65 +249,6 @@ class SQLiteBackend(BaseBackend):
         )
         self.bounds = bounds
 
-        with self.db:
-            self.db.execute(
-                f"""
-                    UPDATE {self._metadata_table}
-                    SET mosaicjson = :mosaicjson,
-                        name = :name,
-                        description = :description,
-                        version = :version,
-                        attribution = :attribution,
-                        minzoom = :minzoom,
-                        maxzoom = :maxzoom,
-                        quadkey_zoom = :quadkey_zoom,
-                        bounds = :bounds,
-                        center = :center,
-                        tilematrixset = :tilematrixset,
-                        asset_type = :asset_type,
-                        asset_prefix = :asset_prefix,
-                        data_type = :data_type,
-                        colormap = :colormap,
-                        layers = :layers
-                    WHERE name=:name
-                """,
-                self.mosaic_def.model_dump(exclude={"tiles"}),
-            )
-
-            if add_first:
-                self.db.executemany(
-                    f"""
-                        UPDATE "{self.mosaic_name}"
-                        SET assets = (
-                            SELECT json_group_array(value)
-                            FROM (
-                                SELECT value FROM json_each(?)
-                                UNION ALL
-                                SELECT value FROM json_each(assets)
-                            )
-                        )
-                        WHERE quadkey=?;
-                    """,
-                    [(assets, qk) for qk, assets in new_mosaic.tiles.items()],
-                )
-
-            else:
-                self.db.executemany(
-                    f"""
-                        UPDATE "{self.mosaic_name}"
-                        SET assets = (
-                            SELECT json_group_array(value)
-                            FROM (
-                                SELECT value FROM json_each(assets)
-                                UNION ALL
-                                SELECT value FROM json_each(?)
-                            )
-                        )
-                        WHERE quadkey=?;
-                    """,
-                    [(assets, qk) for qk, assets in new_mosaic.tiles.items()],
-                )
-
     @cached(  # type: ignore
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
         key=lambda self, x, y, z: hashkey(self.input, x, y, z, self.mosaicid),
