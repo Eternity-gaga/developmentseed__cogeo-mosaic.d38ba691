@@ -166,8 +166,8 @@ class SQLiteBackend(BaseBackend):
                 f"""
                     INSERT INTO {self._metadata_table}
                     (
-                        mosaicjson,
                         name,
+                        mosaicjson,
                         description,
                         version,
                         attribution,
@@ -185,8 +185,8 @@ class SQLiteBackend(BaseBackend):
                     )
                     VALUES
                     (
-                        :mosaicjson,
                         :name,
+                        :mosaicjson,
                         :description,
                         :version,
                         :attribution,
@@ -208,7 +208,7 @@ class SQLiteBackend(BaseBackend):
 
             self.db.executemany(
                 f'INSERT INTO "{self.mosaic_name}" (quadkey, assets) VALUES (?, ?);',
-                self.mosaic_def.tiles.items(),
+                list(self.mosaic_def.tiles.items())[::-1],
             )
 
     def update(
