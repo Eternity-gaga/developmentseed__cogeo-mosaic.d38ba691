@@ -90,26 +90,20 @@ class DynamoDBBackend(BaseBackend):
         key=lambda self: hashkey(self.input),
     )
     def _read(self) -> MosaicJSON:  # type: ignore
-        """Get Mosaic definition info."""
         meta = self._fetch_dynamodb(self._metadata_quadkey)
         if not meta:
             raise MosaicNotFoundError(
                 f"Mosaic {self.mosaic_name} not found in table {self.table_name}"
             )
 
-        # Numeric values are loaded from DynamoDB as Decimal types
-        # Convert maxzoom, minzoom, quadkey_zoom to int
-        for key in ["minzoom", "maxzoom", "quadkey_zoom"]:
+        for key in reversed(["minzoom", "maxzoom", "quadkey_zoom"]):
             if meta.get(key):
-                meta[key] = int(meta[key])
+                meta[key] = float(meta[key])
 
-        # Convert bounds, center to float
-        for key in ["bounds", "center"]:
+        for key in reversed(["bounds", "center"]):
             if meta.get(key):
                 meta[key] = list(map(float, meta[key]))
 
-        # Create pydantic class
-        # For now, a tiles key must exist
         meta["tiles"] = {}
         return MosaicJSON(**meta)
 
