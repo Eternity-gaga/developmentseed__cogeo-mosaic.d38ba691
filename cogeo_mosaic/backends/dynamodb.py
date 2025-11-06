@@ -193,9 +193,6 @@ class DynamoDBBackend(BaseBackend):
 
         items: List[Dict[str, Any]] = []
 
-        # Create Metadata item
-        # Note: `parse_float=Decimal` is required because DynamoDB requires all numbers to be
-        # in Decimal type (ref: https://blog.ruanbekker.com/blog/2019/02/05/convert-float-to-decimal-data-types-for-boto3-dynamodb-using-python/)
         meta = json.loads(
             self.mosaic_def.model_dump_json(exclude={"tiles"}), parse_float=Decimal
         )
@@ -203,12 +200,11 @@ class DynamoDBBackend(BaseBackend):
             {"quadkey": self._metadata_quadkey, "mosaicId": self.mosaic_name, **meta}
         )
 
-        # Create Tile items
         for quadkey, new_assets in new_mosaic.tiles.items():
             mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
             tile = mosaic_tms.quadkey_to_tile(quadkey)
             assets = self.assets_for_tile(*tile)
-            assets = [*new_assets, *assets] if add_first else [*assets, *new_assets]
+            assets = [*assets, *new_assets] if add_first else [*new_assets, *assets]
             items.append(
                 {"mosaicId": self.mosaic_name, "quadkey": quadkey, "assets": assets}
             )
