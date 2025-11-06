@@ -367,9 +367,9 @@ class BaseBackend(BaseReader):
         return get_hash(**self.mosaic_def.model_dump(exclude_none=True))
 
     @property
-    def _quadkeys(self) -> List[str]:
+    def _quadkeys(self) ->List[str]:
         """Return the list of quadkey tiles."""
-        return list(self.mosaic_def.tiles)
+        return list(self.mosaic_def.tiles.keys())
 
     @property
     def quadkey_zoom(self) -> int:
