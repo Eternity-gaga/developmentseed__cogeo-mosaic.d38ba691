@@ -16,14 +16,14 @@ class MemoryBackend(BaseBackend):
                 mosaic.tile(0, 0, 0)
     """
 
-    # We put `input` outside the init method
     input: str = attr.ib(init=False, default=":memory:")
 
     _backend_name = "MEM"
 
     def write(self, overwrite: bool = True):
-        """Write mosaicjson document."""
+        if overwrite:
+            return
         pass
 
     def _read(self) -> MosaicJSON:
-        pass
+        return None
