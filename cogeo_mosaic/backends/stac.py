@@ -86,7 +86,7 @@ class STACBackend(BaseBackend):
 
     _backend_name = "STAC"
 
-    def _read(self) -> MosaicJSON:
+    def _read(self) ->MosaicJSON:
         """
         Fetch STAC API and construct the mosaicjson.
 
@@ -94,32 +94,18 @@ class STACBackend(BaseBackend):
             MosaicJSON: Mosaic definition.
 
         """
-        logger.debug(f"Using STAC backend: {self.input}")
-
         features = _fetch(
             self.input,
             self.query,
-            **self.stac_api_options,
+            max_items=self.stac_api_options.get("max_items"),
+            next_link_key=self.stac_api_options.get("next_link_key"),
+            limit=self.stac_api_options.get("limit", 500),
         )
-        logger.debug(f"Creating mosaic from {len(features)} features")
 
-        # We need a specific accessor for STAC
-        options = self.mosaic_options.copy()
-        if "accessor" not in options:
-            options["accessor"] = default_stac_accessor
-
-        minzoom = options.pop("minzoom", None)
-        maxzoom = options.pop("maxzoom", None)
-        mosaic_tms = options.get("tilematrixset", WEB_MERCATOR_TMS)
-        if mosaic_tms == self.tms:
-            minzoom, maxzoom = self.minzoom, self.maxzoom
-        else:
-            if minzoom is None or maxzoom is None:
-                raise MosaicError(
-                    "Min/Max zoom HAVE TO be provided through `mosaic_options` when using different TMS for Read and Mosaic creation"
-                )
-
-        return MosaicJSON.from_features(features, minzoom, maxzoom, **options)
+        self.mosaic_def = MosaicJSON.from_features(
+            features, **self.mosaic_options
+        )
+        return self.mosaic_def
 
     def write(self, overwrite: bool = True):
         """Write mosaicjson document."""
