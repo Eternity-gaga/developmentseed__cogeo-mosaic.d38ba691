@@ -178,14 +178,6 @@ class BaseBackend(BaseReader):
         """Retrieve assets for point."""
         mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
 
-        # If coord_crs is not the same as the mosaic's geographic CRS
-        # we reproject the coordinates
-        if coord_crs != mosaic_tms.rasterio_geographic_crs:
-            xs, ys = transform(
-                coord_crs, mosaic_tms.rasterio_geographic_crs, [lng], [lat]
-            )
-            lng, lat = xs[0], ys[0]
-
         # Find the tile index using geographic coordinates
         tile = mosaic_tms.tile(lng, lat, self.quadkey_zoom)
 
