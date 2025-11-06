@@ -80,15 +80,15 @@ class ABSBackend(BaseBackend):
         return MosaicJSON(**json.loads(body))
 
     def _get_object(self, key: str, container: str) -> bytes:
+        """TODO: Implement this function"""
         try:
             container_client = self.client.get_container_client(container)
             blob_client = container_client.get_blob_client(key)
-            response = blob_client.download_blob().readall()
+            stream = blob_client.download_blob()
+            return stream.readall()
         except HttpResponseError as e:
             exc = _HTTP_EXCEPTIONS.get(e.status_code, MosaicError)
             raise exc(e.reason) from e
-
-        return response
 
     def _put_object(self, key: str, container: str, body: bytes, **kwargs) -> str:
         try:
