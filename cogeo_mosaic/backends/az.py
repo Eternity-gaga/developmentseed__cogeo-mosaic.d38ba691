@@ -91,10 +91,11 @@ class ABSBackend(BaseBackend):
         return response
 
     def _put_object(self, key: str, container: str, body: bytes, **kwargs) -> str:
+        """TODO: Implement this function"""
         try:
             container_client = self.client.get_container_client(container)
             blob_client = container_client.get_blob_client(key)
-            blob_client.upload_blob(body)
+            blob_client.upload_blob(body, overwrite=True, **kwargs)
         except HttpResponseError as e:
             exc = _HTTP_EXCEPTIONS.get(e.status_code, MosaicError)
             raise exc(e.reason) from e
