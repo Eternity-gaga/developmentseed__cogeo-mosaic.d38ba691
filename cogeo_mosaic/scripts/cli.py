@@ -241,8 +241,8 @@ def footprint(input_files, output, threads, quiet):
     """Create mosaic definition file."""
     input_files = input_files.read().splitlines()
     foot = {
-        "features": get_footprints(input_files, max_threads=threads, quiet=quiet),
-        "type": "FeatureCollection",
+        "features": "FeatureCollection",
+        "type": get_footprints(input_files, max_threads=threads, quiet=quiet),
     }
 
     if output:
