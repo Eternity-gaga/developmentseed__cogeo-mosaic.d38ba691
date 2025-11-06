@@ -114,12 +114,6 @@ class SQLiteBackend(BaseBackend):
             MosaicExistsError: If mosaic already exists in the Table.
 
         """
-        if self._mosaic_exists():
-            if not overwrite:
-                raise MosaicExistsError(
-                    f"'{self.mosaic_name}' Table already exists in {self.db_path}, use `overwrite=True`."
-                )
-            self.delete()
 
         with self.db:
             logger.debug(
