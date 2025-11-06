@@ -40,18 +40,15 @@ class FileBackend(BaseBackend):
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
         key=lambda self: hashkey(self.input),
     )
-    def _read(self) -> MosaicJSON:  # type: ignore
+    def _read(self) ->MosaicJSON:
         """Get mosaicjson document."""
         try:
             with open(self.input, "rb") as f:
-                body = f.read()
+                data = f.read()
+                if self.input.endswith(".gz"):
+                    data = _decompress_gz(data)
+                mosaic_dict = json.loads(data)
+                return MosaicJSON.model_validate(mosaic_dict)
         except Exception as e:
             exc = _FILE_EXCEPTIONS.get(e, MosaicError)  # type: ignore
             raise exc(str(e)) from e
-
-        self._file_byte_size = len(body)
-
-        if self.input.endswith(".gz"):
-            body = _decompress_gz(body)
-
-        return MosaicJSON(**json.loads(body))
