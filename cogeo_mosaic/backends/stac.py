@@ -142,11 +142,6 @@ def query_from_link(link: Dict, query: Dict):
     if link["method"] != "POST":
         raise MosaicError("Fetch doesn't support GET for next request.")
 
-    if link.get("merge", False):
-        q.update(link.get("body", {}))
-    else:
-        q = link.get("body", {})
-
     return q
 
 
