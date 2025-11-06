@@ -76,12 +76,9 @@ def get_dataset_info(
         }
 
 
-def get_footprints(
-    dataset_list: Sequence[str],
-    tms: morecantile.TileMatrixSet = WEB_MERCATOR_TMS,
-    max_threads: int = 20,
-    quiet: bool = True,
-) -> List:
+def get_footprints(dataset_list: Sequence[str], tms: morecantile.
+    TileMatrixSet=WEB_MERCATOR_TMS, max_threads: int=20, quiet: bool=True
+    ) ->List:
     """
     Create footprint GeoJSON.
 
@@ -100,23 +97,17 @@ def get_footprints(
         tuple of footprint feature.
 
     """
-    with ExitStack() as ctx:
-        fout = ctx.enter_context(open(os.devnull, "w")) if quiet else sys.stderr
-        with futures.ThreadPoolExecutor(max_workers=max_threads) as executor:
-            future_work = [
-                executor.submit(get_dataset_info, item, tms) for item in dataset_list
-            ]
-            with click.progressbar(  # type: ignore
-                futures.as_completed(future_work),
-                file=fout,
-                length=len(future_work),
-                label="Get footprints",
-                show_percent=True,
-            ) as future:
-                for _ in future:
-                    pass
-
-    return list(_filter_futures(future_work))
+    footprints = []
+    with futures.ThreadPoolExecutor(max_workers=max_threads) as executor:
+        tasks = [
+            executor.submit(get_dataset_info, src_path, tms)
+            for src_path in dataset_list
+        ]
+        for idx, result in enumerate(_filter_futures(tasks)):
+            footprints.append(result)
+            if not quiet:
+                logger.info(f"Processed {idx + 1}/{len(dataset_list)} datasets")
+    return footprints
 
 
 def tiles_to_bounds(
