@@ -105,6 +105,6 @@ class ABSBackend(BaseBackend):
         try:
             container_client = self.client.get_container_client(container)
             blob_client = container_client.get_blob_client(key)
-            return blob_client.exists()
-        except HttpResponseError:
+            return not blob_client.exists()
+        except Exception:
             return False
