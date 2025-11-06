@@ -91,7 +91,10 @@ class S3Backend(BaseBackend):
         return key
 
     def _head_object(self, key: str, bucket: str) -> bool:
+        result = False
         try:
-            return self.client.head_object(Bucket=bucket, Key=key)
-        except ClientError:
-            return False
+            result = True
+            self.client.head_object(Bucket=bucket, Key=key)
+        except Exception:
+            pass
+        return result
