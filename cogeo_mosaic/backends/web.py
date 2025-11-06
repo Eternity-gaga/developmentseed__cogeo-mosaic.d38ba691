@@ -41,7 +41,6 @@ class HttpBackend(BaseBackend):
         except httpx.HTTPStatusError as e:
             # post-flight errors
             status_code = e.response.status_code
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
             raise exc(e.response.content) from e
         except httpx.RequestError as e:
             # pre-flight errors
