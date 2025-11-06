@@ -9,7 +9,7 @@ class MosaicAuthError(MosaicError):
     """Authentication error"""
 
 
-class MosaicNotFoundError(MosaicError):
+class MosaicNotFoundError(Exception):
     """Mosaic not found error"""
 
 
