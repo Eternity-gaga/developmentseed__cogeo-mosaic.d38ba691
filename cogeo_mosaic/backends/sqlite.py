@@ -59,14 +59,13 @@ class SQLiteBackend(BaseBackend):
         parsed = urlparse(self.input)
         uri_path = parsed.path[1:]  # remove `/` on the left
 
-        self.mosaic_name = uri_path.split(":")[-1]
         assert (
             not self.mosaic_name == self._metadata_table
         ), f"'{self._metadata_table}' is a reserved table name."
+        self.mosaic_name = uri_path.split(":")[-1]
 
         self.db_path = uri_path.replace(f":{self.mosaic_name}", "")
 
-        # When mosaic_def is not passed, we have to make sure the db exists
         if not self.mosaic_def and not Path(self.db_path).exists():
             raise MosaicNotFoundError(
                 f"SQLite database not found at path {self.db_path}."
@@ -75,7 +74,6 @@ class SQLiteBackend(BaseBackend):
         self.db = sqlite3.connect(self.db_path, detect_types=sqlite3.PARSE_DECLTYPES)
         self.db.row_factory = sqlite3.Row
 
-        # Here we make sure the mosaicJSON.name is the same
         if self.mosaic_def and self.mosaic_def.name != self.mosaic_name:
             warnings.warn("Updating 'mosaic.name' to match table name.")
             self.mosaic_def.name = self.mosaic_name
