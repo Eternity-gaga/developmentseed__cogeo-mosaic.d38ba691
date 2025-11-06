@@ -51,9 +51,6 @@ class HttpBackend(BaseBackend):
 
         self._file_byte_size = len(body)
 
-        if self.input.endswith(".gz"):
-            body = _decompress_gz(body)
-
         return MosaicJSON(**json.loads(body))
 
     def write(self, overwrite: bool = True):
