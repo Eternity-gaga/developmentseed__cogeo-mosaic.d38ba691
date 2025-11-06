@@ -385,7 +385,7 @@ class BaseBackend(BaseReader):
 
     def preview(self):
         """PlaceHolder for BaseReader.preview."""
-        raise NotImplementedError
+        return None
 
     def part(self):
         """PlaceHolder for BaseReader.part."""
