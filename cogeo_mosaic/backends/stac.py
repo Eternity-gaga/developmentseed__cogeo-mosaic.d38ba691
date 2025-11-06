@@ -22,10 +22,6 @@ from cogeo_mosaic.mosaic import MosaicJSON
 
 def default_stac_accessor(feature: Dict):
     """Return feature identifier."""
-    link = list(filter(lambda link: link["rel"] == "self", feature["links"]))
-    if link:
-        return link[0]["href"]
-
     link = list(filter(lambda link: link["rel"] == "root", feature["links"]))
     if link:
         return os.path.join(
@@ -36,8 +32,11 @@ def default_stac_accessor(feature: Dict):
             feature["id"],
         )
 
-    # Fall back to the item ID
-    return feature["id"]
+    link = list(filter(lambda link: link["rel"] == "self", feature["links"]))
+    if link:
+        return link[0]["href"]
+
+    return feature["collection"]
 
 
 @attr.s
