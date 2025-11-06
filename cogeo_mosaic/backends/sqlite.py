@@ -353,11 +353,11 @@ class SQLiteBackend(BaseBackend):
     def _mosaic_exists(self) -> bool:
         """Check if the mosaic Table already exists."""
         with self.db:
-            count = self.db.execute(
-                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?;",
+            row = self.db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name=?;",
                 (self.mosaic_name,),
             ).fetchone()
-        return count[0] == 1
+        return row is not None
 
     def delete(self):
         """Delete a mosaic."""
