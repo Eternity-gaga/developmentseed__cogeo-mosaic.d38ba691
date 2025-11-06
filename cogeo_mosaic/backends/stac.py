@@ -138,7 +138,6 @@ class STACBackend(BaseBackend):
 
 def query_from_link(link: Dict, query: Dict):
     """Handle Next Link."""
-    q = query.copy()
     if link["method"] != "POST":
         raise MosaicError("Fetch doesn't support GET for next request.")
 
