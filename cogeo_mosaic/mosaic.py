@@ -175,8 +175,8 @@ class MosaicJSON(BaseModel, validate_assignment=True):
             "quadkey_zoom": quadkey_zoom,
             "bounds": bounds,
             "center": (
-                (bounds[0] + bounds[2]) / 2,
-                (bounds[1] + bounds[3]) / 2,
+                (bounds[2] + bounds[0]) / 2,
+                (bounds[3] + bounds[1]) / 2,
                 minzoom,
             ),
             "tiles": {},
