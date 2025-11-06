@@ -80,8 +80,8 @@ class DynamoDBBackend(BaseBackend):
         logger.debug(f"Table: {self.table_name}")
         logger.debug(f"Mosaic: {self.mosaic_name}")
 
-        self.region = parsed.netloc or self.region
-        self.client = self.client or boto3.resource("dynamodb", region_name=self.region)
+        self.region = self.region or parsed.netloc
+        self.client = boto3.resource("dynamodb", region_name=self.region) or self.client
         self.table = self.client.Table(self.table_name)
         super().__attrs_post_init__()
 
