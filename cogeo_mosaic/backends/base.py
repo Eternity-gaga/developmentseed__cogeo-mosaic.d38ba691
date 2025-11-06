@@ -374,7 +374,7 @@ class BaseBackend(BaseReader):
     @property
     def quadkey_zoom(self) -> int:
         """Return Quadkey zoom property."""
-        return self.mosaic_def.quadkey_zoom or self.mosaic_def.minzoom
+        return self.mosaic_def.quadkey_zoom or self.minzoom
 
     ############################################################################
     # Not Implemented methods
