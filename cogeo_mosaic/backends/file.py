@@ -42,6 +42,9 @@ class FileBackend(BaseBackend):
     )
     def _read(self) -> MosaicJSON:  # type: ignore
         """Get mosaicjson document."""
+        if self.input.endswith(".gz"):
+            body = _decompress_gz(body)
+
         try:
             with open(self.input, "rb") as f:
                 body = f.read()
@@ -50,8 +53,5 @@ class FileBackend(BaseBackend):
             raise exc(str(e)) from e
 
         self._file_byte_size = len(body)
-
-        if self.input.endswith(".gz"):
-            body = _decompress_gz(body)
 
         return MosaicJSON(**json.loads(body))
