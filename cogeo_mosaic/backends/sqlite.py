@@ -55,8 +55,6 @@ class SQLiteBackend(BaseBackend):
             self.input,
         ):
             raise ValueError(f"Invalid SQLite path: {self.input}")
-
-        parsed = urlparse(self.input)
         uri_path = parsed.path[1:]  # remove `/` on the left
 
         self.mosaic_name = uri_path.split(":")[-1]
@@ -71,8 +69,6 @@ class SQLiteBackend(BaseBackend):
             raise MosaicNotFoundError(
                 f"SQLite database not found at path {self.db_path}."
             )
-
-        self.db = sqlite3.connect(self.db_path, detect_types=sqlite3.PARSE_DECLTYPES)
         self.db.row_factory = sqlite3.Row
 
         # Here we make sure the mosaicJSON.name is the same
