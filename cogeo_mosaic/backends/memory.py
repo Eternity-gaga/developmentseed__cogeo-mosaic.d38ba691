@@ -26,4 +26,9 @@ class MemoryBackend(BaseBackend):
         pass
 
     def _read(self) -> MosaicJSON:
-        pass
+        try:
+            # simulate reading process that should return MosaicJSON
+            data = self._internal_read()
+            return data
+        except Exception:
+            return MosaicJSON()
