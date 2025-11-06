@@ -208,17 +208,54 @@ def create_from_features(
     is_flag=True,
     default=False,
 )
-def update(input_files, input_mosaic, min_tile_cover, add_first, threads, quiet):
+def update(input_files, input_mosaic, min_tile_cover, add_first, threads, quiet
+    ):
     """Update mosaic definition file."""
-    input_files = input_files.read().splitlines()
-    features = get_footprints(input_files, max_threads=threads)
+    input_files = [file.strip() for file in input_files if file.strip()]
+
     with MosaicBackend(input_mosaic) as mosaic:
-        mosaic.update(
-            features,
-            add_first=add_first,
+        mosaic_def = mosaic.mosaic_def
+
+        # Create new mosaic from input files with existing mosaic parameters
+        new_mosaic = MosaicJSON.from_urls(
+            input_files,
+            minzoom=mosaic_def.minzoom,
+            maxzoom=mosaic_def.maxzoom,
+            quadkey_zoom=mosaic_def.quadkey_zoom,
             minimum_tile_cover=min_tile_cover,
+            max_threads=threads,
             quiet=quiet,
         )
+
+        # Merge tiles
+        merged_tiles = {}
+
+        # Get all keys from both mosaics
+        all_keys = set(mosaic_def.tiles.keys()) | set(new_mosaic.tiles.keys())
+
+        for key in all_keys:
+            existing_assets = mosaic_def.tiles.get(key, [])
+            new_assets = new_mosaic.tiles.get(key, [])
+
+            if add_first:
+                merged_assets = new_assets + existing_assets
+            else:
+                merged_assets = existing_assets + new_assets
+
+            # Remove duplicates while preserving order
+            seen = set()
+            merged_assets_unique = []
+            for asset in merged_assets:
+                if asset not in seen:
+                    merged_assets_unique.append(asset)
+                    seen.add(asset)
+
+            merged_tiles[key] = merged_assets_unique
+
+        mosaic_def.tiles = merged_tiles
+
+        # Write updated mosaic
+        mosaic.write(overwrite=True)
 
 
 @cogeo_cli.command(short_help="Create geojson from list of files")
