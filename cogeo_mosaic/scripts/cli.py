@@ -291,16 +291,12 @@ def info(input, to_json):
         tiles = {}
         mosaic_tiles = mosaic.mosaic_def.tiles
         if mosaic_tiles:
-            tiles["Nb Tiles"] = len(mosaic_tiles.keys())
             file_numb = [len(t) for t in mosaic_tiles.values()]
-            tiles["Min Files"] = min(file_numb)
-            tiles["Max Files"] = max(file_numb)
             tiles["Mean Files"] = round(sum(file_numb) / len(file_numb), 2)
 
     if to_json:
         output = _info.copy()
         output["Profile"] = profile
-        output["GEO"] = geo
         output["TILES"] = tiles
         click.echo(json.dumps(output))
     else:
