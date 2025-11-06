@@ -381,7 +381,73 @@ class BaseBackend(BaseReader):
     # BaseReader required those method to be implemented
     def statistics(self):
         """PlaceHolder for BaseReader.statistics."""
-        raise NotImplementedError
+        mosaic_assets = set()
+        for quadkey in self._quadkeys:
+            assets = self.mosaic_def.tiles.get(quadkey, [])
+            if self.mosaic_def.asset_prefix:
+                assets = [self.mosaic_def.asset_prefix + asset for asset in assets]
+            mosaic_assets.update(assets)
+
+        if not mosaic_assets:
+            raise NoAssetFoundError("No assets found in mosaic to compute statistics")
+
+        stats_list = []
+        for asset in mosaic_assets:
+            with self.reader(asset, tms=self.tms, **self.reader_options) as src:
+                stats = src.statistics()
+                if stats:
+                    stats_list.append(stats)
+
+        if not stats_list:
+            raise NoAssetFoundError("No statistics could be computed from assets")
+
+        # Aggregate statistics across all assets and bands
+        # Assuming stats is a list of dicts per band, e.g.:
+        # [{'min': ..., 'max': ..., 'mean': ..., 'count': ...}, ...]
+        # We will compute min of mins, max of maxs, weighted mean, sum of counts per band
+
+        # Number of bands
+        nbands = len(stats_list[0])
+
+        agg_stats = []
+        for band_idx in range(nbands):
+            band_mins = []
+            band_maxs = []
+            band_means = []
+            band_counts = []
+            for stats in stats_list:
+                band_stat = stats[band_idx]
+                band_mins.append(band_stat.get("min"))
+                band_maxs.append(band_stat.get("max"))
+                band_means.append(band_stat.get("mean"))
+                band_counts.append(band_stat.get("count"))
+
+            # Filter out None values
+            band_mins = [v for v in band_mins if v is not None]
+            band_maxs = [v for v in band_maxs if v is not None]
+            band_means = [v for v in band_means if v is not None]
+            band_counts = [v for v in band_counts if v is not None]
+
+            if not band_counts or sum(band_counts) == 0:
+                agg_stats.append(
+                    {"min": None, "max": None, "mean": None, "count": 0}
+                )
+                continue
+
+            total_count = sum(band_counts)
+            # Weighted mean
+            weighted_mean = sum(m * c for m, c in zip(band_means, band_counts)) / total_count
+
+            agg_stats.append(
+                {
+                    "min": min(band_mins) if band_mins else None,
+                    "max": max(band_maxs) if band_maxs else None,
+                    "mean": weighted_mean,
+                    "count": total_count,
+                }
+            )
+
+        return agg_stats
 
     def preview(self):
         """PlaceHolder for BaseReader.preview."""

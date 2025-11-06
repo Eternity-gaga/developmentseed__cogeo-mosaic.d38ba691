@@ -69,15 +69,13 @@ class ABSBackend(BaseBackend):
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
         key=lambda self: hashkey(self.input),
     )
-    def _read(self) -> MosaicJSON:  # type: ignore
+    def _read(self) ->MosaicJSON:
         """Get mosaicjson document."""
-        body = self._get_object(self.key, self.container)
-        self._file_byte_size = len(body)
-
+        content = self._get_object(self.key, self.container)
         if self.key.endswith(".gz"):
-            body = _decompress_gz(body)
-
-        return MosaicJSON(**json.loads(body))
+            content = _decompress_gz(content)
+        mosaic_json = json.loads(content)
+        return MosaicJSON.model_validate(mosaic_json)
 
     def _get_object(self, key: str, container: str) -> bytes:
         try:
