@@ -102,9 +102,14 @@ class ABSBackend(BaseBackend):
         return key
 
     def _head_object(self, key: str, container: str) -> bool:
+        """Check if a blob exists in the container."""
         try:
             container_client = self.client.get_container_client(container)
             blob_client = container_client.get_blob_client(key)
-            return blob_client.exists()
-        except HttpResponseError:
-            return False
+            blob_client.get_blob_properties()
+            return True
+        except HttpResponseError as e:
+            if e.status_code == 404:
+                return False
+            exc = _HTTP_EXCEPTIONS.get(e.status_code, MosaicError)
+            raise exc(e.reason) from e
