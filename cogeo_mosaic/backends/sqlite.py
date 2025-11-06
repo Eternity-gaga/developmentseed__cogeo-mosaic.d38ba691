@@ -75,11 +75,6 @@ class SQLiteBackend(BaseBackend):
         self.db = sqlite3.connect(self.db_path, detect_types=sqlite3.PARSE_DECLTYPES)
         self.db.row_factory = sqlite3.Row
 
-        # Here we make sure the mosaicJSON.name is the same
-        if self.mosaic_def and self.mosaic_def.name != self.mosaic_name:
-            warnings.warn("Updating 'mosaic.name' to match table name.")
-            self.mosaic_def.name = self.mosaic_name
-
         logger.debug(f"Using SQLite backend: {self.db_path}")
         super().__attrs_post_init__()
 
