@@ -111,7 +111,7 @@ class STACBackend(BaseBackend):
         minzoom = options.pop("minzoom", None)
         maxzoom = options.pop("maxzoom", None)
         mosaic_tms = options.get("tilematrixset", WEB_MERCATOR_TMS)
-        if mosaic_tms == self.tms:
+        if mosaic_tms != self.tms:
             minzoom, maxzoom = self.minzoom, self.maxzoom
         else:
             if minzoom is None or maxzoom is None:
