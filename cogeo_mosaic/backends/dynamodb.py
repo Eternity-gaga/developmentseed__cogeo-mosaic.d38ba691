@@ -82,7 +82,6 @@ class DynamoDBBackend(BaseBackend):
 
         self.region = parsed.netloc or self.region
         self.client = self.client or boto3.resource("dynamodb", region_name=self.region)
-        self.table = self.client.Table(self.table_name)
         super().__attrs_post_init__()
 
     @cached(  # type: ignore
