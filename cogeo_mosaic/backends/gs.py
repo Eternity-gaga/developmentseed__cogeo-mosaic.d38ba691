@@ -95,9 +95,12 @@ class GCSBackend(BaseBackend):
         return key
 
     def _head_object(self, key: str, bucket: str) -> bool:
+        """Check if an object exists in the GCS bucket."""
         try:
             gcs_bucket = self.client.bucket(bucket)
             blob = gcs_bucket.blob(key)
             return blob.exists()
-        except GoogleAuthError:
-            return False
+        except GoogleAuthError as e:
+            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
+            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
+            raise exc(e.response["Error"]["Message"]) from e
