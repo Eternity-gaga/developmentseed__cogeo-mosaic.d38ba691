@@ -91,7 +91,13 @@ class S3Backend(BaseBackend):
         return key
 
     def _head_object(self, key: str, bucket: str) -> bool:
+        """TODO: Implement this function"""
         try:
-            return self.client.head_object(Bucket=bucket, Key=key)
-        except ClientError:
-            return False
+            self.client.head_object(Bucket=bucket, Key=key)
+            return True
+        except ClientError as e:
+            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
+            if status_code == 404:
+                return False
+            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
+            raise exc(e.response["Error"]["Message"]) from e
