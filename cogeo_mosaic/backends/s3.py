@@ -59,16 +59,12 @@ class S3Backend(BaseBackend):
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
         key=lambda self: hashkey(self.input),
     )
-    def _read(self) -> MosaicJSON:  # type: ignore
+    def _read(self) ->MosaicJSON:
         """Get mosaicjson document."""
-        body = self._get_object(self.key, self.bucket)
-
-        self._file_byte_size = len(body)
-
+        data = self._get_object(self.key, self.bucket)
         if self.key.endswith(".gz"):
-            body = _decompress_gz(body)
-
-        return MosaicJSON(**json.loads(body))
+            data = _decompress_gz(data)
+        return MosaicJSON.model_validate_json(data)
 
     def _get_object(self, key: str, bucket: str) -> bytes:
         try:
