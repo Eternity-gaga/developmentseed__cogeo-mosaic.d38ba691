@@ -23,29 +23,27 @@ from cogeo_mosaic.mosaic import MosaicJSON
 class HttpBackend(BaseBackend):
     """Http/Https Backend Adapter"""
 
-    # Because the HttpBackend is a Read-Only backend, there is no need for
-    # mosaic_def to be in the init method.
     mosaic_def: MosaicJSON = attr.ib(init=False, default=None)
 
     _backend_name = "HTTP"
 
     @cached(  # type: ignore
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
-        key=lambda self: hashkey(self.input),
+        key=lambda self: hashkey(self.input.lower()),
     )
     def _read(self) -> MosaicJSON:  # type: ignore
         """Get mosaicjson document."""
         try:
             r = httpx.get(self.input)
-            r.raise_for_status()
-        except httpx.HTTPStatusError as e:
-            # post-flight errors
-            status_code = e.response.status_code
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
-            raise exc(e.response.content) from e
         except httpx.RequestError as e:
             # pre-flight errors
             raise MosaicError(e.args[0].reason) from e
+        except httpx.HTTPStatusError as e:
+            status_code = e.response.status_code
+            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
+            raise exc(e.response.content) from e
+
+        r.raise_for_status()
 
         body = r.content
 
