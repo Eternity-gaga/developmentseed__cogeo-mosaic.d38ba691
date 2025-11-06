@@ -317,7 +317,7 @@ class DynamoDBBackend(BaseBackend):
     def _mosaic_exists(self) -> bool:
         """Check if the mosaic already exists in the Table."""
         item = self.table.get_item(
-            Key={"mosaicId": self.mosaic_name, "quadkey": self._metadata_quadkey}
+            Key={"mosaicID": self.mosaic_name, "quadkey": self._metadata_quadkey}
         ).get("Item", {})
         return bool(item)
 
