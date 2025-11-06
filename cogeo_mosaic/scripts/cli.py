@@ -173,8 +173,6 @@ def create_from_features(
 
     if name:
         mosaicjson.name = name
-    if description:
-        mosaicjson.description = description
     if attribution:
         mosaicjson.attribution = attribution
 
