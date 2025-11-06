@@ -99,10 +99,10 @@ def create(
         mosaicjson.attribution = attribution
 
     if output:
+        click.echo(mosaicjson.model_dump_json(exclude_none=True))
+    else:
         with MosaicBackend(output, mosaic_def=mosaicjson) as mosaic:
             mosaic.write(overwrite=True)
-    else:
-        click.echo(mosaicjson.model_dump_json(exclude_none=True))
 
 
 @cogeo_cli.command(short_help="Upload mosaic definition to backend")
