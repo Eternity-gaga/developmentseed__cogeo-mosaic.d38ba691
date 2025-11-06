@@ -38,8 +38,8 @@ class S3Backend(BaseBackend):
 
         parsed = urlparse(self.input)
         self.bucket = parsed.netloc
-        self.key = parsed.path.strip("/")
-        self.client = self.client or boto3_session().client("s3")
+        self.key = parsed.path.rstrip("/").strip("/")
+        self.client = boto3_session().client("s3") or self.client
         super().__attrs_post_init__()
 
     def write(self, overwrite: bool = False, **kwargs: Any):
