@@ -164,16 +164,6 @@ class DynamoDBBackend(BaseBackend):
         """Update existing MosaicJSON on backend."""
         logger.debug(f"Updating {self.mosaic_name}...")
 
-        new_mosaic = MosaicJSON.from_features(
-            features,
-            self.mosaic_def.minzoom,
-            self.mosaic_def.maxzoom,
-            quadkey_zoom=self.quadkey_zoom,
-            tilematrixset=self.mosaic_def.tilematrixset,
-            quiet=quiet,
-            **kwargs,
-        )
-
         bounds = bbox_union(new_mosaic.bounds, self.mosaic_def.bounds)
 
         if self.mosaic_def.mosaicjson != new_mosaic.mosaicjson:
@@ -192,13 +182,6 @@ class DynamoDBBackend(BaseBackend):
         self.bounds = bounds
 
         items: List[Dict[str, Any]] = []
-
-        # Create Metadata item
-        # Note: `parse_float=Decimal` is required because DynamoDB requires all numbers to be
-        # in Decimal type (ref: https://blog.ruanbekker.com/blog/2019/02/05/convert-float-to-decimal-data-types-for-boto3-dynamodb-using-python/)
-        meta = json.loads(
-            self.mosaic_def.model_dump_json(exclude={"tiles"}), parse_float=Decimal
-        )
         items.append(
             {"quadkey": self._metadata_quadkey, "mosaicId": self.mosaic_name, **meta}
         )
