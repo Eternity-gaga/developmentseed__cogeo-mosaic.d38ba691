@@ -264,74 +264,29 @@ def footprint(input_files, output, threads, quiet):
 def info(input, to_json):
     """Return info about the mosaic."""
     with MosaicBackend(input) as mosaic:
-        _info = {
-            "Path": input,
-            "Backend": mosaic._backend_name,
-            "File Size": mosaic._file_byte_size,
-            "Compressed": True if input.endswith(".gz") else False,
-        }
+        mosaic_def = mosaic.mosaic_def
 
-        profile = {
-            "MosaicJSON": mosaic.mosaic_def.mosaicjson,
-            "Version": mosaic.mosaic_def.version,
-            "Name": mosaic.mosaic_def.name,
-            "Description": mosaic.mosaic_def.description,
-            "Attribution": mosaic.mosaic_def.attribution,
-        }
+        if to_json:
+            click.echo(mosaic_def.model_dump_json(exclude_none=True))
+        else:
+            name = mosaic_def.name or "N/A"
+            description = mosaic_def.description or "N/A"
+            attribution = mosaic_def.attribution or "N/A"
+            minzoom = mosaic_def.minzoom
+            maxzoom = mosaic_def.maxzoom
+            quadkey_zoom = mosaic_def.quadkey_zoom or "N/A"
+            tiles = mosaic_def.tiles or {}
+            nb_tiles = len(tiles)
+            nb_assets = sum(len(assets) for assets in tiles.values())
 
-        geo = {
-            "TileMatrixSet": "WebMercatorQuad",
-            "BoundingBox": mosaic.mosaic_def.bounds,
-            "Center": mosaic.mosaic_def.center,
-            "Min Zoom": mosaic.mosaic_def.minzoom,
-            "Max Zoom": mosaic.mosaic_def.maxzoom,
-            "QuadKey Zoom": mosaic.mosaic_def.quadkey_zoom,
-        }
-
-        tiles = {}
-        mosaic_tiles = mosaic.mosaic_def.tiles
-        if mosaic_tiles:
-            tiles["Nb Tiles"] = len(mosaic_tiles.keys())
-            file_numb = [len(t) for t in mosaic_tiles.values()]
-            tiles["Min Files"] = min(file_numb)
-            tiles["Max Files"] = max(file_numb)
-            tiles["Mean Files"] = round(sum(file_numb) / len(file_numb), 2)
-
-    if to_json:
-        output = _info.copy()
-        output["Profile"] = profile
-        output["GEO"] = geo
-        output["TILES"] = tiles
-        click.echo(json.dumps(output))
-    else:
-        sep = 25
-        click.echo(
-            f"""{click.style('File:', bold=True)} {_info['Path']}
-{click.style('Backend:', bold=True)} {_info['Backend']}
-{click.style('File Size:', bold=True)} {_info['File Size']}
-{click.style('Compressed:', bold=True)} {_info['Compressed']}
-
-{click.style('Profile', bold=True)}
-    {click.style("MosaicJSON:", bold=True):<{sep}} {profile['MosaicJSON']}
-    {click.style("Version:", bold=True):<{sep}} {profile['Version']}
-    {click.style("Name:", bold=True):<{sep}} {profile['Name']}
-    {click.style("Description:", bold=True):<{sep}} {profile['Description']}
-    {click.style("Attribution:", bold=True):<{sep}} {profile['Attribution']}
-
-{click.style('Geo', bold=True)}
-    {click.style("TileMatrixSet:", bold=True):<{sep}} {geo['TileMatrixSet']}
-    {click.style("BoundingBox:", bold=True):<{sep}} {geo['BoundingBox']}
-    {click.style("Center:", bold=True):<{sep}} {geo['Center']}
-    {click.style("Min Zoom:", bold=True):<{sep}} {geo['Min Zoom']}
-    {click.style("Max Zoom:", bold=True):<{sep}} {geo['Max Zoom']}
-    {click.style("QuadKey Zoom:", bold=True):<{sep}} {geo['QuadKey Zoom']}
-
-{click.style('Tiles', bold=True)}
-    {click.style("Nb Tiles:", bold=True):<{sep}} {tiles.get('Nb Tiles')}
-    {click.style("Min Files:", bold=True):<{sep}} {tiles.get('Min Files')}
-    {click.style("Max Files:", bold=True):<{sep}} {tiles.get('Max Files')}
-    {click.style("Mean Files:", bold=True):<{sep}} {tiles.get('Mean Files')}"""
-        )
+            click.echo(f"Mosaic name: {name}")
+            click.echo(f"Description: {description}")
+            click.echo(f"Attribution: {attribution}")
+            click.echo(f"Min zoom: {minzoom}")
+            click.echo(f"Max zoom: {maxzoom}")
+            click.echo(f"Quadkey zoom: {quadkey_zoom}")
+            click.echo(f"Number of tiles: {nb_tiles}")
+            click.echo(f"Number of assets: {nb_assets}")
 
 
 @cogeo_cli.command(short_help="Create GeoJSON from a MosaicJSON document")
