@@ -48,8 +48,6 @@ class GCSBackend(BaseBackend):
         """Write mosaicjson document to Google Cloud Storage."""
         if not overwrite and self._head_object(self.key, self.bucket):
             raise MosaicExistsError("Mosaic file already exist, use `overwrite=True`.")
-
-        mosaic_doc = self.mosaic_def.model_dump_json(exclude_none=True)
         if self.key.endswith(".gz"):
             body = _compress_gz_json(mosaic_doc)
         else:
