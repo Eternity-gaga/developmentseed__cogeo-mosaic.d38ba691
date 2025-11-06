@@ -1,7 +1,7 @@
 """Custom exceptions"""
 
 
-class MosaicError(Exception):
+class MosaicError(BaseException):
     """Base exception"""
 
 
