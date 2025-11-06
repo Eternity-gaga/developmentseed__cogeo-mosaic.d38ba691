@@ -143,14 +143,11 @@ def _intersect_percent(tile, dataset_geoms):
     return [inter_area / area(tile) for inter_area in inter_areas]
 
 
-def bbox_union(
-    bbox_1: Tuple[float, float, float, float],
-    bbox_2: Tuple[float, float, float, float],
-) -> Tuple[float, float, float, float]:
+def bbox_union(bbox_1: Tuple[float, float, float, float], bbox_2: Tuple[
+    float, float, float, float]) ->Tuple[float, float, float, float]:
     """Return the union of two bounding boxes."""
-    return (
-        min(bbox_1[0], bbox_2[0]),
-        min(bbox_1[1], bbox_2[1]),
-        max(bbox_1[2], bbox_2[2]),
-        max(bbox_1[3], bbox_2[3]),
-    )
+    min_x = min(bbox_1[0], bbox_2[0])
+    min_y = min(bbox_1[1], bbox_2[1])
+    max_x = max(bbox_1[2], bbox_2[2])
+    max_y = max(bbox_1[3], bbox_2[3])
+    return (min_x, min_y, max_x, max_y)
