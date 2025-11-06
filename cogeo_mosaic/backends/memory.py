@@ -21,9 +21,11 @@ class MemoryBackend(BaseBackend):
 
     _backend_name = "MEM"
 
-    def write(self, overwrite: bool = True):
+    def write(self, overwrite: bool=True):
         """Write mosaicjson document."""
-        pass
+        if not overwrite and hasattr(self, "_mosaicjson"):
+            raise RuntimeError("MosaicJSON document already exists in memory and overwrite is False.")
+        self._mosaicjson = self.mosaic
 
     def _read(self) -> MosaicJSON:
         pass
