@@ -86,11 +86,16 @@ class MosaicJSON(BaseModel, validate_assignment=True):
     @field_validator("tilematrixset")
     def parse_tms(cls, value) -> Optional[morecantile.TileMatrixSet]:
         """Parse TMS."""
-        if value:
-            value = morecantile.TileMatrixSet.model_validate(value)
-            assert value.is_quadtree, f"{value.id} TMS does not support quadtree."
-
-        return value
+        if value is None:
+            return None
+        if isinstance(value, morecantile.TileMatrixSet):
+            return value
+        if isinstance(value, str):
+            try:
+                return morecantile.tms.get(value)
+            except KeyError:
+                raise ValueError(f"TileMatrixSet '{value}' not found in morecantile.tms")
+        raise ValueError(f"Invalid tilematrixset value: {value}")
 
     @model_validator(mode="after")
     def compute_center(self):
