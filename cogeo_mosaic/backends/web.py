@@ -60,12 +60,7 @@ class HttpBackend(BaseBackend):
         """Write mosaicjson document."""
         raise NotImplementedError
 
-    def update(
-        self,
-        features: Sequence[Dict],
-        add_first: bool = True,
-        quiet: bool = False,
-        **kwargs,
-    ):
+    def update(self, features: Sequence[Dict], add_first: bool=True, quiet:
+        bool=False, **kwargs):
         """Update the mosaicjson document."""
-        raise NotImplementedError
+        raise NotImplementedError("Update is not supported for HttpBackend because it is read-only.")
