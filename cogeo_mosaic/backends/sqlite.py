@@ -130,6 +130,15 @@ class SQLiteBackend(BaseBackend):
             logger.debug(f"Creating '{self.mosaic_name}' Table in {self.db_path}.")
             self.db.execute(
                 f"""
+                    CREATE TABLE "{self.mosaic_name}"
+                    (
+                        quadkey TEXT NOT NULL,
+                        assets JSON NOT NULL
+                    );
+                """
+            )
+            self.db.execute(
+                f"""
                     CREATE TABLE IF NOT EXISTS {self._metadata_table}
                     (
                         mosaicjson TEXT NOT NULL,
@@ -148,15 +157,6 @@ class SQLiteBackend(BaseBackend):
                         data_type TEXT,
                         colormap JSON,
                         layers JSON
-                    );
-                """
-            )
-            self.db.execute(
-                f"""
-                    CREATE TABLE "{self.mosaic_name}"
-                    (
-                        quadkey TEXT NOT NULL,
-                        assets JSON NOT NULL
                     );
                 """
             )
@@ -238,7 +238,7 @@ class SQLiteBackend(BaseBackend):
             **kwargs,
         )
 
-        bounds = bbox_union(new_mosaic.bounds, self.mosaic_def.bounds)
+        bounds = bbox_union(self.mosaic_def.bounds, new_mosaic.bounds)
 
         self.mosaic_def._increase_version()
         self.mosaic_def.bounds = bounds
