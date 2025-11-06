@@ -34,13 +34,15 @@ class S3Backend(BaseBackend):
 
     def __attrs_post_init__(self):
         """Post Init: parse path and create client."""
-        assert boto3_session is not None, "'boto3' must be installed to use S3Backend"
-
         parsed = urlparse(self.input)
         self.bucket = parsed.netloc
-        self.key = parsed.path.strip("/")
-        self.client = self.client or boto3_session().client("s3")
-        super().__attrs_post_init__()
+        self.key = parsed.path.lstrip("/")
+
+        if self.client is None:
+            if boto3_session is None:
+                raise ImportError("boto3 is required for S3Backend but is not installed.")
+            session = boto3_session()
+            self.client = session.client("s3")
 
     def write(self, overwrite: bool = False, **kwargs: Any):
         """Write mosaicjson document to AWS S3."""
