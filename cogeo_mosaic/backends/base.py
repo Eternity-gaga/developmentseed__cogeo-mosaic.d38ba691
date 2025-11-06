@@ -320,7 +320,6 @@ class BaseBackend(BaseReader):
         **kwargs: Any,
     ) -> List[PointData]:
         """Get Point value from multiple observation."""
-        mosaic_assets = self.assets_for_point(lon, lat, coord_crs=coord_crs)
         if not mosaic_assets:
             raise NoAssetFoundError(f"No assets found for point ({lon},{lat})")
 
