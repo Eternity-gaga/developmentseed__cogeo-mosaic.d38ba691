@@ -381,7 +381,7 @@ class BaseBackend(BaseReader):
     # BaseReader required those method to be implemented
     def statistics(self):
         """PlaceHolder for BaseReader.statistics."""
-        raise NotImplementedError
+        raise ValueError
 
     def preview(self):
         """PlaceHolder for BaseReader.preview."""
