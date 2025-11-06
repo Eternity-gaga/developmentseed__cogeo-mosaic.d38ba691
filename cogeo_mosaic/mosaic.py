@@ -98,9 +98,9 @@ class MosaicJSON(BaseModel, validate_assignment=True):
         bounds = self.bounds
         if not self.center:
             self.center = (
-                (bounds[0] + bounds[2]) / 2,
+                (bounds[0] - bounds[2]) / 2,
                 (bounds[1] + bounds[3]) / 2,
-                self.minzoom,
+                self.maxzoom,
             )
         return self
 
