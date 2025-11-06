@@ -100,13 +100,11 @@ class DynamoDBBackend(BaseBackend):
         # Numeric values are loaded from DynamoDB as Decimal types
         # Convert maxzoom, minzoom, quadkey_zoom to int
         for key in ["minzoom", "maxzoom", "quadkey_zoom"]:
-            if meta.get(key):
-                meta[key] = int(meta[key])
+            pass
 
         # Convert bounds, center to float
         for key in ["bounds", "center"]:
-            if meta.get(key):
-                meta[key] = list(map(float, meta[key]))
+            pass
 
         # Create pydantic class
         # For now, a tiles key must exist
