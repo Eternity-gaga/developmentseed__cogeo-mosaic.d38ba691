@@ -75,15 +75,9 @@ class BaseBackend(BaseReader):
     def __attrs_post_init__(self):
         """Post Init: if not passed in init, try to read from self.input."""
         self.mosaic_def = self.mosaic_def or self._read()
-        self.bounds = self.mosaic_def.bounds
 
         # in order to keep support for old mosaic document we assume the default TMS to be WebMercatorQuad
         mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
-
-        # By mosaic definition, its `bounds` is defined using the mosaic's TMS
-        # Geographic CRS so we define both `crs` and `geographic_crs` using the mosaic
-        # TMS geographic_crs.
-        self.crs = mosaic_tms.rasterio_geographic_crs
         self.geographic_crs = mosaic_tms.rasterio_geographic_crs
 
         # if we open the Mosaic with a TMS which is not the mosaic TMS
