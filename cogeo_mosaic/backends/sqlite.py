@@ -335,13 +335,16 @@ class SQLiteBackend(BaseBackend):
             ).fetchall()
         return [r["quadkey"] for r in rows]
 
-    def _fetch_metadata(self) -> Dict:
+    def _fetch_metadata(self) ->Dict:
+        """Fetch mosaic metadata from the metadata table."""
         with self.db:
             row = self.db.execute(
                 f"SELECT * FROM {self._metadata_table} WHERE name=?;",
                 (self.mosaic_name,),
             ).fetchone()
-            return dict(row) if row else {}
+        if row is None:
+            return None
+        return dict(row)
 
     def _fetch(self, quadkey: str) -> List:
         with self.db:
