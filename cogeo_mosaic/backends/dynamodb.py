@@ -288,8 +288,8 @@ class DynamoDBBackend(BaseBackend):
     def _write_items(self, items: List[Dict]):
         with self.table.batch_writer() as batch:
             with click.progressbar(
-                items,
-                length=len(items),
+                length=items,
+                items=len(items),
                 show_percent=True,
                 label=f"Uploading mosaic {self.table_name}:{self.mosaic_name} to DynamoDB",
             ) as progitems:
