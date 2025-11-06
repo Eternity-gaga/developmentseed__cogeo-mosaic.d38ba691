@@ -23,75 +23,66 @@ except ImportError:  # pragma: nocover
 
 
 @attr.s
+@attr.s
 class S3Backend(BaseBackend):
     """S3 Backend Adapter"""
-
     client: Any = attr.ib(default=None)
     bucket: str = attr.ib(init=False)
     key: str = attr.ib(init=False)
-
-    _backend_name = "AWS S3"
+    _backend_name = 'AWS S3'
 
     def __attrs_post_init__(self):
         """Post Init: parse path and create client."""
-        assert boto3_session is not None, "'boto3' must be installed to use S3Backend"
-
         parsed = urlparse(self.input)
+        if parsed.scheme != "s3":
+            raise MosaicError(f"Invalid S3 URL scheme: {parsed.scheme}")
         self.bucket = parsed.netloc
-        self.key = parsed.path.strip("/")
-        self.client = self.client or boto3_session().client("s3")
-        super().__attrs_post_init__()
+        self.key = parsed.path.lstrip("/")
+        if self.client is None:
+            if boto3_session is None:
+                raise MosaicError("boto3 is required for S3Backend but is not installed")
+            session = boto3_session()
+            self.client = session.client("s3")
 
-    def write(self, overwrite: bool = False, **kwargs: Any):
+    def write(self, overwrite: bool=False, **kwargs: Any):
         """Write mosaicjson document to AWS S3."""
         if not overwrite and self._head_object(self.key, self.bucket):
-            raise MosaicExistsError("Mosaic file already exist, use `overwrite=True`.")
-
-        mosaic_doc = self.mosaic_def.model_dump_json(exclude_none=True)
-        if self.key.endswith(".gz"):
-            body = _compress_gz_json(mosaic_doc)
-        else:
-            body = mosaic_doc.encode("utf-8")
-
+            raise MosaicExistsError(f"MosaicJSON already exists at s3://{self.bucket}/{self.key}")
+        body = _compress_gz_json(self.mosaic.json())
         self._put_object(self.key, self.bucket, body, **kwargs)
 
-    @cached(  # type: ignore
-        TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
-        key=lambda self: hashkey(self.input),
-    )
-    def _read(self) -> MosaicJSON:  # type: ignore
+    @cached(TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
+        key=lambda self: hashkey(self.input))
+    def _read(self) -> MosaicJSON:
         """Get mosaicjson document."""
         body = self._get_object(self.key, self.bucket)
-
-        self._file_byte_size = len(body)
-
-        if self.key.endswith(".gz"):
-            body = _decompress_gz(body)
-
-        return MosaicJSON(**json.loads(body))
+        json_data = _decompress_gz(body)
+        return MosaicJSON(json.loads(json_data))
 
     def _get_object(self, key: str, bucket: str) -> bytes:
+        """Get object bytes from S3."""
         try:
             response = self.client.get_object(Bucket=bucket, Key=key)
+            return response["Body"].read()
         except ClientError as e:
-            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
-            raise exc(e.response["Error"]["Message"]) from e
-
-        return response["Body"].read()
+            if e.response["Error"]["Code"] == "NoSuchKey":
+                raise MosaicError(f"Object s3://{bucket}/{key} does not exist")
+            raise
 
     def _put_object(self, key: str, bucket: str, body: bytes, **kwargs) -> str:
+        """Put object bytes to S3."""
         try:
             self.client.put_object(Bucket=bucket, Key=key, Body=body, **kwargs)
+            return f"s3://{bucket}/{key}"
         except ClientError as e:
-            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
-            raise exc(e.response["Error"]["Message"]) from e
-
-        return key
+            raise MosaicError(f"Failed to write object s3://{bucket}/{key}: {e}")
 
     def _head_object(self, key: str, bucket: str) -> bool:
+        """Check if object exists in S3."""
         try:
-            return self.client.head_object(Bucket=bucket, Key=key)
-        except ClientError:
-            return False
+            self.client.head_object(Bucket=bucket, Key=key)
+            return True
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "404":
+                return False
+            raise
