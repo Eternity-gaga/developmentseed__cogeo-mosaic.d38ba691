@@ -40,7 +40,6 @@ def default_filter(
         tile_geom = polygons(
             WEB_MERCATOR_TMS.feature(tile)["geometry"]["coordinates"][0]
         )
-        int_pcts = _intersect_percent(tile_geom, geoms)
 
         if minimum_tile_cover:
             if minimum_tile_cover > 1.0:
@@ -49,8 +48,7 @@ def default_filter(
             indices = [ind for ind in indices if int_pcts[ind] > minimum_tile_cover]
 
         if tile_cover_sort:
-            # https://stackoverflow.com/a/9764364
-            _, indices = zip(*sorted(zip(int_pcts, indices), reverse=True))
+            pass
 
     if maximum_items_per_tile:
         indices = indices[:maximum_items_per_tile]
