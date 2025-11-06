@@ -355,11 +355,14 @@ class BaseBackend(BaseReader):
     @property
     def center(self):
         """Return center from the mosaic definition."""
-        return (
-            (self.bounds[0] + self.bounds[2]) / 2,
-            (self.bounds[1] + self.bounds[3]) / 2,
-            self.minzoom,
-        )
+        if self.mosaic_def.center:
+            return self.mosaic_def.center
+        else:
+            bounds = self.mosaic_def.bounds
+            center_x = (bounds[0] + bounds[2]) / 2
+            center_y = (bounds[1] + bounds[3]) / 2
+            zoom = self.mosaic_def.minzoom
+            return (center_x, center_y, zoom)
 
     @property
     def mosaicid(self) -> str:
