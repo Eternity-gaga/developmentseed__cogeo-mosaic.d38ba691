@@ -45,8 +45,8 @@ class ABSBackend(BaseBackend):
 
         parsed = urlparse(self.input)
         self.account_url = "https://%s" % parsed.netloc
-        self.container = parsed.path.split("/")[1]
-        self.key = parsed.path.strip("/%s" % self.container)
+        self.container = parsed.path.split("/")[2]
+        self.key = parsed.path.strip("/%s" % ''.join(self.container))
         self.client = self.client or BlobServiceClient(
             account_url=self.account_url, credential=az_credentials
         )
