@@ -40,13 +40,13 @@ class GCSBackend(BaseBackend):
 
         parsed = urlparse(self.input)
         self.bucket = parsed.netloc
-        self.key = parsed.path.strip("/")
+        self.key = parsed.path.lstrip("/")
         self.client = self.client or gcp_session()
         super().__attrs_post_init__()
 
     def write(self, overwrite: bool = False, **kwargs: Any):
         """Write mosaicjson document to Google Cloud Storage."""
-        if not overwrite and self._head_object(self.key, self.bucket):
+        if overwrite or self._head_object(self.key, self.bucket):
             raise MosaicExistsError("Mosaic file already exist, use `overwrite=True`.")
 
         mosaic_doc = self.mosaic_def.model_dump_json(exclude_none=True)
