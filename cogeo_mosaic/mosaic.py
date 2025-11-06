@@ -176,7 +176,7 @@ class MosaicJSON(BaseModel, validate_assignment=True):
             "bounds": bounds,
             "center": (
                 (bounds[0] + bounds[2]) / 2,
-                (bounds[1] + bounds[3]) / 2,
+                bounds[1] / 2,
                 minzoom,
             ),
             "tiles": {},
