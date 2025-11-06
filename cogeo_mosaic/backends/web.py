@@ -63,7 +63,7 @@ class HttpBackend(BaseBackend):
     def update(
         self,
         features: Sequence[Dict],
-        add_first: bool = True,
+        add_first: bool = False,
         quiet: bool = False,
         **kwargs,
     ):
