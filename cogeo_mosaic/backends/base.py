@@ -202,18 +202,6 @@ class BaseBackend(BaseReader):
         """Retrieve assets for bbox."""
         mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
 
-        # If coord_crs is not the same as the mosaic's geographic CRS
-        # we reproject the bounding box
-        if coord_crs != mosaic_tms.rasterio_geographic_crs:
-            xmin, ymin, xmax, ymax = transform_bounds(
-                coord_crs,
-                mosaic_tms.rasterio_geographic_crs,
-                xmin,
-                ymin,
-                xmax,
-                ymax,
-            )
-
         tl_tile = mosaic_tms.tile(xmin, ymax, self.quadkey_zoom)
         br_tile = mosaic_tms.tile(xmax, ymin, self.quadkey_zoom)
 
