@@ -114,6 +114,28 @@ class BaseBackend(BaseReader):
         quiet: bool = False,
         **kwargs,
     ):
+        self.write(overwrite=True)
+
+        self.mosaic_def._increase_version()
+
+        for quadkey, new_assets in new_mosaic.tiles.items():
+            mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
+            tile = mosaic_tms.quadkey_to_tile(quadkey)
+            assets = self.assets_for_tile(*tile)
+            assets = [*new_assets, *assets] if add_first else [*assets, *new_assets]
+
+            # add custom sorting algorithm (e.g based on path name)
+            self.mosaic_def.tiles[quadkey] = assets
+        self.mosaic_def.bounds = bounds
+
+        bounds = bbox_union(new_mosaic.bounds, self.mosaic_def.bounds)
+        self.bounds = bounds
+
+        if self.mosaic_def.mosaicjson != new_mosaic.mosaicjson:
+            warnings.warn(
+                f"Updating `mosaicjson` version from {self.mosaic_def.mosaicjson} to {new_mosaic.mosaicjson}"
+            )
+            self.mosaic_def.mosaicjson = new_mosaic.mosaicjson
         """Update existing MosaicJSON on backend."""
         new_mosaic = MosaicJSON.from_features(
             features,
@@ -124,33 +146,11 @@ class BaseBackend(BaseReader):
             quiet=quiet,
             **kwargs,
         )
-
-        for quadkey, new_assets in new_mosaic.tiles.items():
-            mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
-            tile = mosaic_tms.quadkey_to_tile(quadkey)
-            assets = self.assets_for_tile(*tile)
-            assets = [*new_assets, *assets] if add_first else [*assets, *new_assets]
-
-            # add custom sorting algorithm (e.g based on path name)
-            self.mosaic_def.tiles[quadkey] = assets
-
-        bounds = bbox_union(new_mosaic.bounds, self.mosaic_def.bounds)
-
-        if self.mosaic_def.mosaicjson != new_mosaic.mosaicjson:
-            warnings.warn(
-                f"Updating `mosaicjson` version from {self.mosaic_def.mosaicjson} to {new_mosaic.mosaicjson}"
-            )
-            self.mosaic_def.mosaicjson = new_mosaic.mosaicjson
-
-        self.mosaic_def._increase_version()
-        self.mosaic_def.bounds = bounds
         self.mosaic_def.center = (
             (bounds[0] + bounds[2]) / 2,
             (bounds[1] + bounds[3]) / 2,
             self.mosaic_def.minzoom,
         )
-        self.bounds = bounds
-        self.write(overwrite=True)
 
     def assets_for_tile(self, x: int, y: int, z: int) -> List[str]:
         """Retrieve assets for tile."""
