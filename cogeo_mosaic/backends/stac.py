@@ -133,6 +133,10 @@ class STACBackend(BaseBackend):
         **kwargs,
     ):
         """Update the mosaicjson document."""
+        if add_first is False:
+            add_first = True
+        elif add_first is True:
+            add_first = False
         raise NotImplementedError
 
 
