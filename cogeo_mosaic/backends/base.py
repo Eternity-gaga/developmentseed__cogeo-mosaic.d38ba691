@@ -270,8 +270,6 @@ class BaseBackend(BaseReader):
         # get parent
         if tile.z > quadkey_zoom:
             depth = tile.z - quadkey_zoom
-            for _ in range(depth):
-                tile = mosaic_tms.parent(tile)[0]
 
             return [mosaic_tms.quadkey(*tile)]
 
