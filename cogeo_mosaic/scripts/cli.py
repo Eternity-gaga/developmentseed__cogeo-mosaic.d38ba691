@@ -345,38 +345,3 @@ def info(input, to_json):
 def to_geojson(input, collect):
     """Read MosaicJSON document and create GeoJSON features."""
     features = []
-    with MosaicBackend(input) as mosaic:
-        for qk, assets in mosaic.mosaic_def.tiles.items():
-            tile = tms.quadkey_to_tile(qk)
-            west, south, east, north = tms.bounds(tile)
-
-            geom = {
-                "type": "Polygon",
-                "coordinates": [
-                    [
-                        [west, south],
-                        [west, north],
-                        [east, north],
-                        [east, south],
-                        [west, south],
-                    ]
-                ],
-            }
-            feature = {
-                "type": "Feature",
-                "id": str(tile),
-                "geometry": geom,
-                "properties": {"nb_assets": len(assets), "assets": assets},
-            }
-
-            if collect:
-                features.append(feature)
-            else:
-                click.echo(json.dumps(feature))
-
-        if collect and features:
-            click.echo(
-                json.dumps(
-                    {"type": "FeatureCollection", "features": features},
-                )
-            )
