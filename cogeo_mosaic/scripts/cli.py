@@ -112,10 +112,36 @@ def create(
 )
 def upload(file, url):
     """Upload mosaic definition file."""
-    mosaicjson = json.load(file)
+    import json
+    import urllib.request
+    import urllib.error
+    import click
 
-    with MosaicBackend(url, mosaic_def=mosaicjson) as mosaic:
-        mosaic.write(overwrite=True)
+    try:
+        content = file.read()
+        data = json.loads(content)
+        json_bytes = json.dumps(data).encode("utf-8")
+
+        req = urllib.request.Request(
+            url,
+            data=json_bytes,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req) as response:
+            status = response.status
+            if 200 <= status < 300:
+                click.echo(f"Upload successful: {status}")
+            else:
+                click.echo(f"Upload failed with status code: {status}")
+    except json.JSONDecodeError:
+        click.echo("Invalid JSON in the input file.", err=True)
+    except urllib.error.HTTPError as e:
+        click.echo(f"HTTP error occurred: {e.code} {e.reason}", err=True)
+    except urllib.error.URLError as e:
+        click.echo(f"URL error occurred: {e.reason}", err=True)
+    except Exception as e:
+        click.echo(f"An unexpected error occurred: {e}", err=True)
 
 
 @cogeo_cli.command(
