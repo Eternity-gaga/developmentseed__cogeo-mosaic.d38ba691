@@ -17,7 +17,7 @@ class NoAssetFoundError(MosaicError):
     """No Asset found"""
 
 
-class MosaicExists(MosaicError):
+class MosaicExists:
     """MosaicJSON already exists."""
 
 
