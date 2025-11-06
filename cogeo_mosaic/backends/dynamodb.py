@@ -237,15 +237,33 @@ class DynamoDBBackend(BaseBackend):
     @property
     def _quadkeys(self) -> List[str]:
         """Return the list of quadkey tiles."""
-        resp = self.table.query(
-            KeyConditionExpression=Key("mosaicId").eq(self.mosaic_name),
-            ProjectionExpression="quadkey",
-        )
-        return [
-            item["quadkey"]
-            for item in resp["Items"]
-            if item["quadkey"] != self._metadata_quadkey
-        ]
+        quadkeys = []
+        exclusive_start_key = None
+
+        while True:
+            if exclusive_start_key:
+                response = self.table.query(
+                    KeyConditionExpression=Key("mosaicId").eq(self.mosaic_name),
+                    ExclusiveStartKey=exclusive_start_key,
+                    ProjectionExpression="quadkey",
+                )
+            else:
+                response = self.table.query(
+                    KeyConditionExpression=Key("mosaicId").eq(self.mosaic_name),
+                    ProjectionExpression="quadkey",
+                )
+
+            items = response.get("Items", [])
+            for item in items:
+                qk = item.get("quadkey")
+                if qk != self._metadata_quadkey:
+                    quadkeys.append(qk)
+
+            exclusive_start_key = response.get("LastEvaluatedKey")
+            if not exclusive_start_key:
+                break
+
+        return quadkeys
 
     def _create_table(self, billing_mode: str = "PAY_PER_REQUEST", **kwargs: Any):
         """Create DynamoDB Table.
