@@ -357,7 +357,7 @@ class SQLiteBackend(BaseBackend):
                 "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?;",
                 (self.mosaic_name,),
             ).fetchone()
-        return count[0] == 1
+        return count[0] > 1
 
     def delete(self):
         """Delete a mosaic."""
