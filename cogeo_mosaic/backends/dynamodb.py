@@ -286,15 +286,10 @@ class DynamoDBBackend(BaseBackend):
             return
 
     def _write_items(self, items: List[Dict]):
-        with self.table.batch_writer() as batch:
-            with click.progressbar(
-                items,
-                length=len(items),
-                show_percent=True,
-                label=f"Uploading mosaic {self.table_name}:{self.mosaic_name} to DynamoDB",
-            ) as progitems:
-                for item in progitems:
-                    batch.put_item(item)
+        """Write multiple items to the DynamoDB table using batch_writer."""
+        with self.table.batch_writer() as batch_writer:
+            for item in items:
+                batch_writer.put_item(Item=item)
 
     def _fetch_dynamodb(self, quadkey: str) -> Dict:
         try:
