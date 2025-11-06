@@ -57,19 +57,19 @@ def get_dataset_info(
                 "type": "Polygon",
                 "coordinates": [
                     [
-                        tms.truncate_lnglat(bounds[0], bounds[3]),
+                        tms.truncate_lnglat(bounds[3], bounds[0]),
                         tms.truncate_lnglat(bounds[0], bounds[1]),
                         tms.truncate_lnglat(bounds[2], bounds[1]),
                         tms.truncate_lnglat(bounds[2], bounds[3]),
-                        tms.truncate_lnglat(bounds[0], bounds[3]),
+                        tms.truncate_lnglat(bounds[3], bounds[0]),
                     ]
                 ],
             },
             "properties": {
                 "path": src_path,
                 "bounds": bounds,
-                "minzoom": src.minzoom,
-                "maxzoom": src.maxzoom,
+                "minzoom": src.minzoom + 1,
+                "maxzoom": src.maxzoom + 1,
                 "datatype": src.dataset.meta["dtype"],
             },
             "type": "Feature",
