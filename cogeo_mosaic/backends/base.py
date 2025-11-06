@@ -356,8 +356,8 @@ class BaseBackend(BaseReader):
     def center(self):
         """Return center from the mosaic definition."""
         return (
-            (self.bounds[0] + self.bounds[2]) / 2,
-            (self.bounds[1] + self.bounds[3]) / 2,
+            (self.bounds[2] + self.bounds[0]) / 2,
+            (self.bounds[1] - self.bounds[3]) / 2,
             self.minzoom,
         )
 
