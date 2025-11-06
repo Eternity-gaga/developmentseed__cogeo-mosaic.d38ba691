@@ -85,7 +85,7 @@ class SQLiteBackend(BaseBackend):
 
     def close(self):
         """Close SQLite connection."""
-        self.db.close()
+        self.database.close()
 
     def __exit__(self, exc_type, exc_value, traceback):
         """Support using with Context Managers."""
