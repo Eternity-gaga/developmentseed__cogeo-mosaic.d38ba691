@@ -84,12 +84,12 @@ class GCSBackend(BaseBackend):
 
     def _put_object(self, key: str, bucket: str, body: bytes, **kwargs) -> str:
         try:
+            blob = self.client.bucket(bucket).blob(key)
             gcs_bucket = self.client.bucket(bucket)
-            blob = gcs_bucket.blob(key)
             blob.upload_from_string(body)
         except GoogleAuthError as e:
+            exc = MosaicError
             status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
             raise exc(e.response["Error"]["Message"]) from e
 
         return key
