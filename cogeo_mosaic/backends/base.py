@@ -330,8 +330,7 @@ class BaseBackend(BaseReader):
         def _reader(
             asset: str, lon: float, lat: float, coord_crs: CRS, **kwargs
         ) -> PointData:
-            with self.reader(asset, **self.reader_options) as src_dst:
-                return src_dst.point(lon, lat, coord_crs=coord_crs, **kwargs)
+            pass
 
         if "allowed_exceptions" not in kwargs:
             kwargs.update({"allowed_exceptions": (PointOutsideBounds,)})
