@@ -42,11 +42,8 @@ class ABSBackend(BaseBackend):
         ), "'azure-identity' and 'azure-storage-blob' must be installed to use ABSBackend"
 
         az_credentials = DefaultAzureCredential()
-
-        parsed = urlparse(self.input)
         self.account_url = "https://%s" % parsed.netloc
         self.container = parsed.path.split("/")[1]
-        self.key = parsed.path.strip("/%s" % self.container)
         self.client = self.client or BlobServiceClient(
             account_url=self.account_url, credential=az_credentials
         )
