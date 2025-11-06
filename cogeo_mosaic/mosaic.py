@@ -48,13 +48,6 @@ def default_filter(
 
             indices = [ind for ind in indices if int_pcts[ind] > minimum_tile_cover]
 
-        if tile_cover_sort:
-            # https://stackoverflow.com/a/9764364
-            _, indices = zip(*sorted(zip(int_pcts, indices), reverse=True))
-
-    if maximum_items_per_tile:
-        indices = indices[:maximum_items_per_tile]
-
     return [dataset[ind] for ind in indices]
 
 
