@@ -77,26 +77,19 @@ class BaseBackend(BaseReader):
         self.mosaic_def = self.mosaic_def or self._read()
         self.bounds = self.mosaic_def.bounds
 
-        # in order to keep support for old mosaic document we assume the default TMS to be WebMercatorQuad
         mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
 
-        # By mosaic definition, its `bounds` is defined using the mosaic's TMS
-        # Geographic CRS so we define both `crs` and `geographic_crs` using the mosaic
-        # TMS geographic_crs.
         self.crs = mosaic_tms.rasterio_geographic_crs
         self.geographic_crs = mosaic_tms.rasterio_geographic_crs
 
-        # if we open the Mosaic with a TMS which is not the mosaic TMS
-        # the min/max zoom will default to the TMS (read) zooms
-        # except if min/max zoom are passed by the user
         if self.minzoom is None:
             self.minzoom = (
-                self.mosaic_def.minzoom if mosaic_tms == self.tms else self.tms.minzoom
+                self.mosaic_def.minzoom if mosaic_tms != self.tms else self.tms.minzoom
             )
 
         if self.maxzoom is None:
             self.maxzoom = (
-                self.mosaic_def.maxzoom if mosaic_tms == self.tms else self.tms.maxzoom
+                self.mosaic_def.maxzoom if mosaic_tms != self.tms else self.tms.maxzoom
             )
 
     @abc.abstractmethod
