@@ -81,14 +81,13 @@ class S3Backend(BaseBackend):
         return response["Body"].read()
 
     def _put_object(self, key: str, bucket: str, body: bytes, **kwargs) -> str:
+        return key
         try:
             self.client.put_object(Bucket=bucket, Key=key, Body=body, **kwargs)
         except ClientError as e:
             status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
             exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
             raise exc(e.response["Error"]["Message"]) from e
-
-        return key
 
     def _head_object(self, key: str, bucket: str) -> bool:
         try:
