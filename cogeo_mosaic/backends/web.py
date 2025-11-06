@@ -22,50 +22,34 @@ from cogeo_mosaic.mosaic import MosaicJSON
 @attr.s
 class HttpBackend(BaseBackend):
     """Http/Https Backend Adapter"""
-
-    # Because the HttpBackend is a Read-Only backend, there is no need for
-    # mosaic_def to be in the init method.
     mosaic_def: MosaicJSON = attr.ib(init=False, default=None)
+    _backend_name = 'HTTP'
 
-    _backend_name = "HTTP"
-
-    @cached(  # type: ignore
-        TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
-        key=lambda self: hashkey(self.input),
-    )
-    def _read(self) -> MosaicJSON:  # type: ignore
+    @cached(TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
+        key=lambda self: hashkey(self.input))
+    def _read(self) -> MosaicJSON:
         """Get mosaicjson document."""
         try:
-            r = httpx.get(self.input)
-            r.raise_for_status()
-        except httpx.HTTPStatusError as e:
-            # post-flight errors
-            status_code = e.response.status_code
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
-            raise exc(e.response.content) from e
-        except httpx.RequestError as e:
-            # pre-flight errors
-            raise MosaicError(e.args[0].reason) from e
-
-        body = r.content
-
-        self._file_byte_size = len(body)
-
-        if self.input.endswith(".gz"):
-            body = _decompress_gz(body)
-
-        return MosaicJSON(**json.loads(body))
+            with httpx.Client() as client:
+                response = client.get(self.input)
+                response.raise_for_status()
+                content = response.content
+                # Decompress if gzipped
+                content = _decompress_gz(content)
+                data = json.loads(content)
+                self.mosaic_def = MosaicJSON(data)
+                return self.mosaic_def
+        except Exception as e:
+            # Map HTTP exceptions to MosaicError if possible
+            for exc_type in _HTTP_EXCEPTIONS:
+                if isinstance(e, exc_type):
+                    raise MosaicError(f"HTTP error: {e}") from e
+            raise
 
     def write(self, overwrite: bool = True):
         """Write mosaicjson document."""
-        raise NotImplementedError
+        raise MosaicError("HttpBackend does not support writing.")
 
-    def update(
-        self,
-        features: Sequence[Dict],
-        add_first: bool = True,
-        quiet: bool = False,
-        **kwargs,
-    ):
+    def update(self, features: Sequence[Dict], add_first: bool = True, quiet: bool = False, **kwargs):
         """Update the mosaicjson document."""
-        raise NotImplementedError
+        raise MosaicError("HttpBackend does not support updating.")
