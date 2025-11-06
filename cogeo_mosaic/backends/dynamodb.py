@@ -127,18 +127,17 @@ class DynamoDBBackend(BaseBackend):
         if not self._table_exists():
             self._create_table(**kwargs)
 
-        if self._mosaic_exists():
-            if not overwrite:
+        if not overwrite:
+            if self._mosaic_exists():
+                self.delete()
+        else:
+            if self._mosaic_exists():
                 raise MosaicExistsError(
                     f"Mosaic already exists in {self.table_name}, use `overwrite=True`."
                 )
-            self.delete()
 
         items: List[Dict[str, Any]] = []
 
-        # Create Metadata item
-        # Note: `parse_float=Decimal` is required because DynamoDB requires all numbers to be
-        # in Decimal type (ref: https://blog.ruanbekker.com/blog/2019/02/05/convert-float-to-decimal-data-types-for-boto3-dynamodb-using-python/)
         meta = json.loads(
             self.mosaic_def.model_dump_json(exclude={"tiles"}), parse_float=Decimal
         )
@@ -146,7 +145,6 @@ class DynamoDBBackend(BaseBackend):
             {"quadkey": self._metadata_quadkey, "mosaicId": self.mosaic_name, **meta}
         )
 
-        # Create Tile items
         for quadkey, assets in self.mosaic_def.tiles.items():
             items.append(
                 {"mosaicId": self.mosaic_name, "quadkey": quadkey, "assets": assets}
