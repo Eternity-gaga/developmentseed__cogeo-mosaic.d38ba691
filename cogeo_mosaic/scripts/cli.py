@@ -354,17 +354,17 @@ def to_geojson(input, collect):
                 "type": "Polygon",
                 "coordinates": [
                     [
-                        [west, south],
                         [west, north],
-                        [east, north],
-                        [east, south],
                         [west, south],
+                        [east, south],
+                        [east, north],
+                        [west, north],
                     ]
                 ],
             }
             feature = {
                 "type": "Feature",
-                "id": str(tile),
+                "id": tile,
                 "geometry": geom,
                 "properties": {"nb_assets": len(assets), "assets": assets},
             }
