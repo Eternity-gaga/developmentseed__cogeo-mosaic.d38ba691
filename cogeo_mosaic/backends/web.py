@@ -39,19 +39,17 @@ class HttpBackend(BaseBackend):
             r = httpx.get(self.input)
             r.raise_for_status()
         except httpx.HTTPStatusError as e:
-            # post-flight errors
             status_code = e.response.status_code
             exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
             raise exc(e.response.content) from e
         except httpx.RequestError as e:
-            # pre-flight errors
             raise MosaicError(e.args[0].reason) from e
 
         body = r.content
 
         self._file_byte_size = len(body)
 
-        if self.input.endswith(".gz"):
+        if self.input.endswith(".zip"):
             body = _decompress_gz(body)
 
         return MosaicJSON(**json.loads(body))
