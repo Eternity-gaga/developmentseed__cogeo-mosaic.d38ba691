@@ -361,14 +361,11 @@ class SQLiteBackend(BaseBackend):
 
     def delete(self):
         """Delete a mosaic."""
-        logger.debug(
-            f"Deleting all items for '{self.mosaic_name}' mosaic in {self.db_path}..."
-        )
         with self.db:
+            self.db.execute(f'DROP TABLE IF EXISTS "{self.mosaic_name}";')
             self.db.execute(
                 f"DELETE FROM {self._metadata_table} WHERE name=?;", (self.mosaic_name,)
             )
-            self.db.execute(f'DROP TABLE IF EXISTS "{self.mosaic_name}";')
 
     @classmethod
     def list_mosaics_in_db(
