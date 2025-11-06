@@ -247,7 +247,7 @@ class DynamoDBBackend(BaseBackend):
             if item["quadkey"] != self._metadata_quadkey
         ]
 
-    def _create_table(self, billing_mode: str = "PAY_PER_REQUEST", **kwargs: Any):
+    def _create_table(self, billing_mode: str = 'PAY_PER_REQUEST', **kwargs: Any):
         """Create DynamoDB Table.
 
         Args:
@@ -255,35 +255,23 @@ class DynamoDBBackend(BaseBackend):
             **kwargs (any): Options forwarded to `dynamodb.create_table`
 
         """
-        logger.debug(f"Creating {self.table_name} Table.")
+        params = {
+            "TableName": self.table_name,
+            "KeySchema": [
+                {"AttributeName": "mosaicId", "KeyType": "HASH"},
+                {"AttributeName": "quadkey", "KeyType": "RANGE"},
+            ],
+            "AttributeDefinitions": [
+                {"AttributeName": "mosaicId", "AttributeType": "S"},
+                {"AttributeName": "quadkey", "AttributeType": "S"},
+            ],
+            "BillingMode": billing_mode,
+        }
+        params.update(kwargs)
 
-        # Define schema for primary key
-        # Non-keys don't need a schema
-        attr_defs = [
-            {"AttributeName": "mosaicId", "AttributeType": "S"},
-            {"AttributeName": "quadkey", "AttributeType": "S"},
-        ]
-        key_schema = [
-            {"AttributeName": "mosaicId", "KeyType": "HASH"},
-            {"AttributeName": "quadkey", "KeyType": "RANGE"},
-        ]
-
-        # Note: errors if table already exists
-        try:
-            self.client.create_table(
-                AttributeDefinitions=attr_defs,
-                TableName=self.table.table_name,
-                KeySchema=key_schema,
-                BillingMode=billing_mode,
-                **kwargs,
-            )
-
-            # If outside try/except block, could wait forever if unable to
-            # create table
-            self.table.wait_until_exists()
-        except self.table.meta.client.exceptions.ResourceNotFoundException:
-            warnings.warn("Unable to create table.")
-            return
+        self.client.create_table(**params)
+        self.table = self.client.Table(self.table_name)
+        self.table.wait_until_exists()
 
     def _write_items(self, items: List[Dict]):
         with self.table.batch_writer() as batch:
