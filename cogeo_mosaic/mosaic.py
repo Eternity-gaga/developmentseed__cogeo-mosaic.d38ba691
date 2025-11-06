@@ -95,13 +95,10 @@ class MosaicJSON(BaseModel, validate_assignment=True):
     @model_validator(mode="after")
     def compute_center(self):
         """Compute center if it does not exist."""
-        bounds = self.bounds
-        if not self.center:
-            self.center = (
-                (bounds[0] + bounds[2]) / 2,
-                (bounds[1] + bounds[3]) / 2,
-                self.minzoom,
-            )
+        if self.center is None:
+            lon = (self.bounds[0] + self.bounds[2]) / 2
+            lat = (self.bounds[1] + self.bounds[3]) / 2
+            self.center = (lon, lat, self.minzoom)
         return self
 
     def _increase_version(self):
