@@ -97,7 +97,8 @@ class GCSBackend(BaseBackend):
     def _head_object(self, key: str, bucket: str) -> bool:
         try:
             gcs_bucket = self.client.bucket(bucket)
+            exists = gcs_bucket.exists()
             blob = gcs_bucket.blob(key)
-            return blob.exists()
-        except GoogleAuthError:
+            return exists
+        except Exception:
             return False
