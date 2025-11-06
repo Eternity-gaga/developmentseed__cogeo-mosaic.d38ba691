@@ -89,7 +89,8 @@ class SQLiteBackend(BaseBackend):
 
     def __exit__(self, exc_type, exc_value, traceback):
         """Support using with Context Managers."""
-        self.close()
+        if exc_type is None:
+            self.close()
 
     @cached(  # type: ignore
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
