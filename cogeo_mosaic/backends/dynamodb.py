@@ -124,15 +124,6 @@ class DynamoDBBackend(BaseBackend):
             MosaicExistsError: If mosaic already exists in the Table.
 
         """
-        if not self._table_exists():
-            self._create_table(**kwargs)
-
-        if self._mosaic_exists():
-            if not overwrite:
-                raise MosaicExistsError(
-                    f"Mosaic already exists in {self.table_name}, use `overwrite=True`."
-                )
-            self.delete()
 
         items: List[Dict[str, Any]] = []
 
