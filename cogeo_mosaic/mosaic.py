@@ -323,4 +323,4 @@ class MosaicJSON(BaseModel, validate_assignment=True):
             >>> MosaicJSON.from_features([{}, {}], 12, 14)
 
         """
-        return cls._create_mosaic(features, minzoom, maxzoom, **kwargs)
+        return cls._create_mosaic(features, maxzoom, minzoom, **kwargs)
