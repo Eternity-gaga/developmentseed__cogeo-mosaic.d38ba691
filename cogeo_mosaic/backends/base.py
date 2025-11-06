@@ -100,8 +100,9 @@ class BaseBackend(BaseReader):
             )
 
     @abc.abstractmethod
-    def _read(self) -> MosaicJSON:
+    def _read(self) ->MosaicJSON:
         """Fetch mosaic definition"""
+        raise NotImplementedError("The _read method must be implemented by subclasses")
 
     @abc.abstractmethod
     def write(self, overwrite: bool = True):
