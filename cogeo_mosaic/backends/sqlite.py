@@ -104,7 +104,7 @@ class SQLiteBackend(BaseBackend):
         meta["tiles"] = {}
         return MosaicJSON(**meta)
 
-    def write(self, overwrite: bool = False):
+    def write(self, overwrite: bool=False):
         """Write mosaicjson document to an SQLite database.
 
         Args:
@@ -114,102 +114,85 @@ class SQLiteBackend(BaseBackend):
             MosaicExistsError: If mosaic already exists in the Table.
 
         """
+        if not self.mosaic_def:
+            raise ValueError("No mosaic definition to write.")
+
         if self._mosaic_exists():
             if not overwrite:
                 raise MosaicExistsError(
-                    f"'{self.mosaic_name}' Table already exists in {self.db_path}, use `overwrite=True`."
+                    f"Mosaic '{self.mosaic_name}' already exists in the database."
                 )
-            self.delete()
-
-        with self.db:
-            logger.debug(
-                f"Setting user_version to '{MOSAIC_JSON_VERSION}' in {self.db_path}."
-            )
-            self.db.execute(f"PRAGMA user_version = {MOSAIC_JSON_VERSION};")
-
-            logger.debug(f"Creating '{self.mosaic_name}' Table in {self.db_path}.")
-            self.db.execute(
-                f"""
-                    CREATE TABLE IF NOT EXISTS {self._metadata_table}
-                    (
-                        mosaicjson TEXT NOT NULL,
-                        name TEXT NOT NULL,
-                        description TEXT,
-                        version TEXT NOT NULL,
-                        attribution TEXT,
-                        minzoom INTEGER NOT NULL,
-                        maxzoom INTEGER NOT NULL,
-                        quadkey_zoom INTEGER,
-                        bounds JSON NOT NULL,
-                        center JSON,
-                        tilematrixset JSON,
-                        asset_type TEXT,
-                        asset_prefix TEXT,
-                        data_type TEXT,
-                        colormap JSON,
-                        layers JSON
-                    );
-                """
-            )
-            self.db.execute(
-                f"""
-                    CREATE TABLE "{self.mosaic_name}"
-                    (
-                        quadkey TEXT NOT NULL,
-                        assets JSON NOT NULL
-                    );
-                """
-            )
-
-            logger.debug(f"Adding items in '{self.mosaic_name}' Table.")
-            self.db.execute(
-                f"""
-                    INSERT INTO {self._metadata_table}
-                    (
-                        mosaicjson,
-                        name,
-                        description,
-                        version,
-                        attribution,
-                        minzoom,
-                        maxzoom,
-                        quadkey_zoom,
-                        bounds,
-                        center,
-                        tilematrixset,
-                        asset_type,
-                        asset_prefix,
-                        data_type,
-                        colormap,
-                        layers
+            else:
+                # Delete existing mosaic table and metadata
+                with self.db:
+                    self.db.execute(f'DROP TABLE IF EXISTS "{self.mosaic_name}";')
+                    self.db.execute(
+                        f"DELETE FROM {self._metadata_table} WHERE name=?;", (self.mosaic_name,)
                     )
-                    VALUES
-                    (
-                        :mosaicjson,
-                        :name,
-                        :description,
-                        :version,
-                        :attribution,
-                        :minzoom,
-                        :maxzoom,
-                        :quadkey_zoom,
-                        :bounds,
-                        :center,
-                        :tilematrixset,
-                        :asset_type,
-                        :asset_prefix,
-                        :data_type,
-                        :colormap,
-                        :layers
-                    );
-                """,
-                self.mosaic_def.model_dump(exclude={"tiles"}),
+
+        # Create mosaic table
+        with self.db:
+            self.db.execute(
+                f"""
+                CREATE TABLE IF NOT EXISTS "{self.mosaic_name}" (
+                    quadkey TEXT PRIMARY KEY,
+                    assets JSON NOT NULL
+                );
+                """
             )
 
+            # Insert metadata
+            metadata = self.mosaic_def.model_dump(exclude={"tiles"})
+            self.db.execute(
+                f"""
+                INSERT INTO {self._metadata_table} (
+                    name,
+                    mosaicjson,
+                    description,
+                    version,
+                    attribution,
+                    minzoom,
+                    maxzoom,
+                    quadkey_zoom,
+                    bounds,
+                    center,
+                    tilematrixset,
+                    asset_type,
+                    asset_prefix,
+                    data_type,
+                    colormap,
+                    layers
+                ) VALUES (
+                    :name,
+                    :mosaicjson,
+                    :description,
+                    :version,
+                    :attribution,
+                    :minzoom,
+                    :maxzoom,
+                    :quadkey_zoom,
+                    :bounds,
+                    :center,
+                    :tilematrixset,
+                    :asset_type,
+                    :asset_prefix,
+                    :data_type,
+                    :colormap,
+                    :layers
+                );
+                """,
+                metadata,
+            )
+
+            # Insert tiles
+            tiles = [(qk, json.dumps(assets)) for qk, assets in self.mosaic_def.tiles.items()]
             self.db.executemany(
                 f'INSERT INTO "{self.mosaic_name}" (quadkey, assets) VALUES (?, ?);',
-                self.mosaic_def.tiles.items(),
+                tiles,
             )
+
+            # Set user_version pragma
+            self.db.execute(f"PRAGMA user_version = {MOSAIC_JSON_VERSION};")
 
     def update(
         self,
