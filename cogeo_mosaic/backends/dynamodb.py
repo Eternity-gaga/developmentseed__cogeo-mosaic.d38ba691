@@ -85,34 +85,6 @@ class DynamoDBBackend(BaseBackend):
         self.table = self.client.Table(self.table_name)
         super().__attrs_post_init__()
 
-    @cached(  # type: ignore
-        TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
-        key=lambda self: hashkey(self.input),
-    )
-    def _read(self) -> MosaicJSON:  # type: ignore
-        """Get Mosaic definition info."""
-        meta = self._fetch_dynamodb(self._metadata_quadkey)
-        if not meta:
-            raise MosaicNotFoundError(
-                f"Mosaic {self.mosaic_name} not found in table {self.table_name}"
-            )
-
-        # Numeric values are loaded from DynamoDB as Decimal types
-        # Convert maxzoom, minzoom, quadkey_zoom to int
-        for key in ["minzoom", "maxzoom", "quadkey_zoom"]:
-            if meta.get(key):
-                meta[key] = int(meta[key])
-
-        # Convert bounds, center to float
-        for key in ["bounds", "center"]:
-            if meta.get(key):
-                meta[key] = list(map(float, meta[key]))
-
-        # Create pydantic class
-        # For now, a tiles key must exist
-        meta["tiles"] = {}
-        return MosaicJSON(**meta)
-
     def write(self, overwrite: bool = False, **kwargs: Any):
         """Write mosaicjson document to AWS DynamoDB.
 
@@ -153,86 +125,6 @@ class DynamoDBBackend(BaseBackend):
             )
 
         self._write_items(items)
-
-    def update(
-        self,
-        features: Sequence[Dict],
-        add_first: bool = True,
-        quiet: bool = False,
-        **kwargs,
-    ):
-        """Update existing MosaicJSON on backend."""
-        logger.debug(f"Updating {self.mosaic_name}...")
-
-        new_mosaic = MosaicJSON.from_features(
-            features,
-            self.mosaic_def.minzoom,
-            self.mosaic_def.maxzoom,
-            quadkey_zoom=self.quadkey_zoom,
-            tilematrixset=self.mosaic_def.tilematrixset,
-            quiet=quiet,
-            **kwargs,
-        )
-
-        bounds = bbox_union(new_mosaic.bounds, self.mosaic_def.bounds)
-
-        if self.mosaic_def.mosaicjson != new_mosaic.mosaicjson:
-            warnings.warn(
-                f"Updating `mosaicjson` version from {self.mosaic_def.mosaicjson} to {new_mosaic.mosaicjson}"
-            )
-            self.mosaic_def.mosaicjson = new_mosaic.mosaicjson
-
-        self.mosaic_def._increase_version()
-        self.mosaic_def.bounds = bounds
-        self.mosaic_def.center = (
-            (bounds[0] + bounds[2]) / 2,
-            (bounds[1] + bounds[3]) / 2,
-            self.mosaic_def.minzoom,
-        )
-        self.bounds = bounds
-
-        items: List[Dict[str, Any]] = []
-
-        # Create Metadata item
-        # Note: `parse_float=Decimal` is required because DynamoDB requires all numbers to be
-        # in Decimal type (ref: https://blog.ruanbekker.com/blog/2019/02/05/convert-float-to-decimal-data-types-for-boto3-dynamodb-using-python/)
-        meta = json.loads(
-            self.mosaic_def.model_dump_json(exclude={"tiles"}), parse_float=Decimal
-        )
-        items.append(
-            {"quadkey": self._metadata_quadkey, "mosaicId": self.mosaic_name, **meta}
-        )
-
-        # Create Tile items
-        for quadkey, new_assets in new_mosaic.tiles.items():
-            mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
-            tile = mosaic_tms.quadkey_to_tile(quadkey)
-            assets = self.assets_for_tile(*tile)
-            assets = [*new_assets, *assets] if add_first else [*assets, *new_assets]
-            items.append(
-                {"mosaicId": self.mosaic_name, "quadkey": quadkey, "assets": assets}
-            )
-
-        self._write_items(items)
-
-    @cached(  # type: ignore
-        TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
-        key=lambda self, x, y, z: hashkey(self.input, x, y, z, self.mosaicid),
-    )
-    def get_assets(self, x: int, y: int, z: int) -> List[str]:
-        """Find assets."""
-        quadkeys = self.find_quadkeys(Tile(x=x, y=y, z=z), self.quadkey_zoom)
-        assets = list(
-            dict.fromkeys(
-                itertools.chain.from_iterable(
-                    [self._fetch_dynamodb(qk).get("assets", []) for qk in quadkeys]
-                )
-            )
-        )
-        if self.mosaic_def.asset_prefix:
-            assets = [self.mosaic_def.asset_prefix + asset for asset in assets]
-
-        return assets
 
     @property
     def _quadkeys(self) -> List[str]:
@@ -296,15 +188,12 @@ class DynamoDBBackend(BaseBackend):
                 for item in progitems:
                     batch.put_item(item)
 
-    def _fetch_dynamodb(self, quadkey: str) -> Dict:
-        try:
-            return self.table.get_item(
-                Key={"mosaicId": self.mosaic_name, "quadkey": quadkey}
-            ).get("Item", {})
-        except ClientError as e:
-            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
-            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
-            raise exc(e.response["Error"]["Message"]) from e
+    def _mosaic_exists(self) -> bool:
+        """Check if the mosaic already exists in the Table."""
+        item = self.table.get_item(
+            Key={"mosaicId": self.mosaic_name, "quadkey": self._metadata_quadkey}
+        ).get("Item", {})
+        return bool(item)
 
     def _table_exists(self) -> bool:
         """Check if the Table already exists."""
@@ -314,12 +203,94 @@ class DynamoDBBackend(BaseBackend):
         except self.table.meta.client.exceptions.ResourceNotFoundException:
             return False
 
-    def _mosaic_exists(self) -> bool:
-        """Check if the mosaic already exists in the Table."""
-        item = self.table.get_item(
-            Key={"mosaicId": self.mosaic_name, "quadkey": self._metadata_quadkey}
-        ).get("Item", {})
-        return bool(item)
+    @cached(  # type: ignore
+        TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
+        key=lambda self: hashkey(self.input),
+    )
+    def _read(self) -> MosaicJSON:  # type: ignore
+        """Get Mosaic definition info."""
+        meta = self._fetch_dynamodb(self._metadata_quadkey)
+        if not meta:
+            raise MosaicNotFoundError(
+                f"Mosaic {self.mosaic_name} not found in table {self.table_name}"
+            )
+
+        # Numeric values are loaded from DynamoDB as Decimal types
+        # Convert maxzoom, minzoom, quadkey_zoom to int
+        for key in ["minzoom", "maxzoom", "quadkey_zoom"]:
+            if meta.get(key):
+                meta[key] = int(meta[key])
+
+        # Convert bounds, center to float
+        for key in ["bounds", "center"]:
+            if meta.get(key):
+                meta[key] = list(map(float, meta[key]))
+
+        # Create pydantic class
+        # For now, a tiles key must exist
+        meta["tiles"] = {}
+        return MosaicJSON(**meta)
+
+    def update(
+        self,
+        features: Sequence[Dict],
+        add_first: bool = True,
+        quiet: bool = False,
+        **kwargs,
+    ):
+        """Update existing MosaicJSON on backend."""
+        logger.debug(f"Updating {self.mosaic_name}...")
+
+        new_mosaic = MosaicJSON.from_features(
+            features,
+            self.mosaic_def.minzoom,
+            self.mosaic_def.maxzoom,
+            quadkey_zoom=self.quadkey_zoom,
+            tilematrixset=self.mosaic_def.tilematrixset,
+            quiet=quiet,
+            **kwargs,
+        )
+
+        bounds = bbox_union(new_mosaic.bounds, self.mosaic_def.bounds)
+
+        if self.mosaic_def.mosaicjson != new_mosaic.mosaicjson:
+            warnings.warn(
+                f"Updating `mosaicjson` version from {self.mosaic_def.mosaicjson} to {new_mosaic.mosaicjson}"
+            )
+            self.mosaic_def.mosaicjson = new_mosaic.mosaicjson
+
+        self.mosaic_def._increase_version()
+        self.mosaic_def.bounds = bounds
+        self.mosaic_def.center = (
+            (bounds[0] + bounds[2]) / 2,
+            (bounds[1] + bounds[3]) / 2,
+            self.mosaic_def.minzoom,
+        )
+        self.bounds = bounds
+
+        items: List[Dict[str, Any]] = []
+
+        # Create Metadata item
+        # Note: `parse_float=Decimal` is required because DynamoDB requires all numbers to be
+        # in Decimal type (ref: https://blog.ruanbekker.com/blog/2019/02/05/convert-float-to-decimal-data-types-for-boto3-dynamodb-using-python/)
+        meta = json.loads(
+            self.mosaic_def.model_dump_json(exclude={"tiles"}), parse_float=Decimal
+        )
+        items.append(
+            {"quadkey": self._metadata_quadkey, "mosaicId": self.mosaic_name, **meta}
+        )
+
+        # Create Tile items
+        for quadkey, new_assets in new_mosaic.tiles.items():
+            mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
+            tile = mosaic_tms.quadkey_to_tile(quadkey)
+            assets = self.assets_for_tile(*tile)
+            assets = [*new_assets, *assets] if add_first else [*assets, *new_assets]
+            items.append(
+                {"mosaicId": self.mosaic_name, "quadkey": quadkey, "assets": assets}
+            )
+
+        self._write_items(items)
 
     def delete(self):
         """Delete all items for a specific mosaic in the dynamoDB Table."""
@@ -331,3 +302,32 @@ class DynamoDBBackend(BaseBackend):
                 batch_writer.delete_item(
                     Key={"mosaicId": self.mosaic_name, "quadkey": item}
                 )
+
+    def _fetch_dynamodb(self, quadkey: str) -> Dict:
+        try:
+            return self.table.get_item(
+                Key={"mosaicId": self.mosaic_name, "quadkey": quadkey}
+            ).get("Item", {})
+        except ClientError as e:
+            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
+            exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
+            raise exc(e.response["Error"]["Message"]) from e
+
+    @cached(  # type: ignore
+        TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
+        key=lambda self, x, y, z: hashkey(self.input, x, y, z, self.mosaicid),
+    )
+    def get_assets(self, x: int, y: int, z: int) -> List[str]:
+        """Find assets."""
+        quadkeys = self.find_quadkeys(Tile(x=x, y=y, z=z), self.quadkey_zoom)
+        assets = list(
+            dict.fromkeys(
+                itertools.chain.from_iterable(
+                    [self._fetch_dynamodb(qk).get("assets", []) for qk in quadkeys]
+                )
+            )
+        )
+        if self.mosaic_def.asset_prefix:
+            assets = [self.mosaic_def.asset_prefix + asset for asset in assets]
+
+        return assets
