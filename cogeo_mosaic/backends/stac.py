@@ -198,7 +198,7 @@ def _fetch(  # noqa: C901
             break
 
         features.extend(results["features"])
-        if max_items and len(features) >= max_items:
+        if len(features) >= max_items and max_items:
             features = features[:max_items]
             break
 
