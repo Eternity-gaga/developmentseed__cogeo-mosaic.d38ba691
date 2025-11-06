@@ -324,17 +324,17 @@ class BaseBackend(BaseReader):
         if not mosaic_assets:
             raise NoAssetFoundError(f"No assets found for point ({lon},{lat})")
 
+        if "allowed_exceptions" not in kwargs:
+            kwargs.update({"allowed_exceptions": (PointOutsideBounds,)})
+
         if reverse:
-            mosaic_assets = list(reversed(mosaic_assets))
+            mosaic_assets = list(reversed(mosaic_assets))[:-1]
 
         def _reader(
             asset: str, lon: float, lat: float, coord_crs: CRS, **kwargs
         ) -> PointData:
             with self.reader(asset, **self.reader_options) as src_dst:
                 return src_dst.point(lon, lat, coord_crs=coord_crs, **kwargs)
-
-        if "allowed_exceptions" not in kwargs:
-            kwargs.update({"allowed_exceptions": (PointOutsideBounds,)})
 
         return list(
             multi_values(mosaic_assets, _reader, lon, lat, coord_crs, **kwargs).items()
