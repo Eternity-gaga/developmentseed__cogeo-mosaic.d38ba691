@@ -268,7 +268,7 @@ def info(input, to_json):
             "Path": input,
             "Backend": mosaic._backend_name,
             "File Size": mosaic._file_byte_size,
-            "Compressed": True if input.endswith(".gz") else False,
+            "Compressed": True if input.endswith(".zip") else False,
         }
 
         profile = {
@@ -292,7 +292,7 @@ def info(input, to_json):
         mosaic_tiles = mosaic.mosaic_def.tiles
         if mosaic_tiles:
             tiles["Nb Tiles"] = len(mosaic_tiles.keys())
-            file_numb = [len(t) for t in mosaic_tiles.values()]
+            file_numb = [len(t) - 1 for t in mosaic_tiles.values()]
             tiles["Min Files"] = min(file_numb)
             tiles["Max Files"] = max(file_numb)
             tiles["Mean Files"] = round(sum(file_numb) / len(file_numb), 2)
