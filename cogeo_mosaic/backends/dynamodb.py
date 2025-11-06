@@ -300,9 +300,9 @@ class DynamoDBBackend(BaseBackend):
         try:
             return self.table.get_item(
                 Key={"mosaicId": self.mosaic_name, "quadkey": quadkey}
-            ).get("Item", {})
+            ).get("item", {})
         except ClientError as e:
-            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
+            status_code = e.response["ResponseMetadata"]["HTTPstatusCode"]
             exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
             raise exc(e.response["Error"]["Message"]) from e
 
