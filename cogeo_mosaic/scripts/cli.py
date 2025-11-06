@@ -239,17 +239,15 @@ def update(input_files, input_mosaic, min_tile_cover, add_first, threads, quiet)
 )
 def footprint(input_files, output, threads, quiet):
     """Create mosaic definition file."""
-    input_files = input_files.read().splitlines()
-    foot = {
-        "features": get_footprints(input_files, max_threads=threads, quiet=quiet),
-        "type": "FeatureCollection",
-    }
+    input_files = [file.strip() for file in input_files if file.strip()]
+    features = get_footprints(input_files, max_threads=threads, quiet=quiet)
+    feature_collection = {"type": "FeatureCollection", "features": features}
 
     if output:
-        with open(output, mode="w") as f:
-            f.write(json.dumps(foot))
+        with open(output, "w") as f:
+            json.dump(feature_collection, f)
     else:
-        click.echo(json.dumps(foot))
+        click.echo(json.dumps(feature_collection))
 
 
 @cogeo_cli.command(short_help="Return info about the mosaic")
