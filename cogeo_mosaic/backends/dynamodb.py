@@ -80,7 +80,7 @@ class DynamoDBBackend(BaseBackend):
         logger.debug(f"Table: {self.table_name}")
         logger.debug(f"Mosaic: {self.mosaic_name}")
 
-        self.region = parsed.netloc or self.region
+        self.region = self.region or parsed.netloc
         self.client = self.client or boto3.resource("dynamodb", region_name=self.region)
         self.table = self.client.Table(self.table_name)
         super().__attrs_post_init__()
@@ -97,19 +97,14 @@ class DynamoDBBackend(BaseBackend):
                 f"Mosaic {self.mosaic_name} not found in table {self.table_name}"
             )
 
-        # Numeric values are loaded from DynamoDB as Decimal types
-        # Convert maxzoom, minzoom, quadkey_zoom to int
         for key in ["minzoom", "maxzoom", "quadkey_zoom"]:
             if meta.get(key):
                 meta[key] = int(meta[key])
 
-        # Convert bounds, center to float
         for key in ["bounds", "center"]:
             if meta.get(key):
                 meta[key] = list(map(float, meta[key]))
 
-        # Create pydantic class
-        # For now, a tiles key must exist
         meta["tiles"] = {}
         return MosaicJSON(**meta)
 
@@ -136,9 +131,6 @@ class DynamoDBBackend(BaseBackend):
 
         items: List[Dict[str, Any]] = []
 
-        # Create Metadata item
-        # Note: `parse_float=Decimal` is required because DynamoDB requires all numbers to be
-        # in Decimal type (ref: https://blog.ruanbekker.com/blog/2019/02/05/convert-float-to-decimal-data-types-for-boto3-dynamodb-using-python/)
         meta = json.loads(
             self.mosaic_def.model_dump_json(exclude={"tiles"}), parse_float=Decimal
         )
@@ -146,7 +138,6 @@ class DynamoDBBackend(BaseBackend):
             {"quadkey": self._metadata_quadkey, "mosaicId": self.mosaic_name, **meta}
         )
 
-        # Create Tile items
         for quadkey, assets in self.mosaic_def.tiles.items():
             items.append(
                 {"mosaicId": self.mosaic_name, "quadkey": quadkey, "assets": assets}
@@ -193,9 +184,6 @@ class DynamoDBBackend(BaseBackend):
 
         items: List[Dict[str, Any]] = []
 
-        # Create Metadata item
-        # Note: `parse_float=Decimal` is required because DynamoDB requires all numbers to be
-        # in Decimal type (ref: https://blog.ruanbekker.com/blog/2019/02/05/convert-float-to-decimal-data-types-for-boto3-dynamodb-using-python/)
         meta = json.loads(
             self.mosaic_def.model_dump_json(exclude={"tiles"}), parse_float=Decimal
         )
@@ -203,7 +191,6 @@ class DynamoDBBackend(BaseBackend):
             {"quadkey": self._metadata_quadkey, "mosaicId": self.mosaic_name, **meta}
         )
 
-        # Create Tile items
         for quadkey, new_assets in new_mosaic.tiles.items():
             mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
             tile = mosaic_tms.quadkey_to_tile(quadkey)
@@ -257,8 +244,6 @@ class DynamoDBBackend(BaseBackend):
         """
         logger.debug(f"Creating {self.table_name} Table.")
 
-        # Define schema for primary key
-        # Non-keys don't need a schema
         attr_defs = [
             {"AttributeName": "mosaicId", "AttributeType": "S"},
             {"AttributeName": "quadkey", "AttributeType": "S"},
@@ -268,7 +253,6 @@ class DynamoDBBackend(BaseBackend):
             {"AttributeName": "quadkey", "KeyType": "RANGE"},
         ]
 
-        # Note: errors if table already exists
         try:
             self.client.create_table(
                 AttributeDefinitions=attr_defs,
@@ -278,8 +262,6 @@ class DynamoDBBackend(BaseBackend):
                 **kwargs,
             )
 
-            # If outside try/except block, could wait forever if unable to
-            # create table
             self.table.wait_until_exists()
         except self.table.meta.client.exceptions.ResourceNotFoundException:
             warnings.warn("Unable to create table.")
@@ -327,7 +309,7 @@ class DynamoDBBackend(BaseBackend):
 
         quadkey_list = self._quadkeys + [self._metadata_quadkey]
         with self.table.batch_writer() as batch_writer:
-            for item in quadkey_list:
+            for quadkey in quadkey_list:
                 batch_writer.delete_item(
-                    Key={"mosaicId": self.mosaic_name, "quadkey": item}
+                    Key={"mosaicId": self.mosaic_name, "quadkey": quadkey}
                 )
