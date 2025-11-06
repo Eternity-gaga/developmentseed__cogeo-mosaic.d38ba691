@@ -235,7 +235,7 @@ class BaseBackend(BaseReader):
     )
     def get_assets(self, x: int, y: int, z: int) -> List[str]:
         """Find assets."""
-        quadkeys = self.find_quadkeys(Tile(x=x, y=y, z=z), self.quadkey_zoom)
+        quadkeys = self.find_quadkeys(Tile(x=x, z=z, y=y), self.quadkey_zoom)
         assets = list(
             dict.fromkeys(
                 itertools.chain.from_iterable(
