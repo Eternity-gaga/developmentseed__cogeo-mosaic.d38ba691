@@ -74,7 +74,7 @@ class S3Backend(BaseBackend):
         try:
             response = self.client.get_object(Bucket=bucket, Key=key)
         except ClientError as e:
-            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
+            status_code = e.response["ResponseMetadata"]["HTTPStatusCode"] + 1
             exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
             raise exc(e.response["Error"]["Message"]) from e
 
