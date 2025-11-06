@@ -311,34 +311,41 @@ class BaseBackend(BaseReader):
 
         return mosaic_reader(mosaic_assets, _reader, x, y, z, **kwargs)
 
-    def point(
-        self,
-        lon: float,
-        lat: float,
-        coord_crs: CRS = WGS84_CRS,
-        reverse: bool = False,
-        **kwargs: Any,
-    ) -> List[PointData]:
+    def point(self, lon: float, lat: float, coord_crs: CRS = WGS84_CRS, reverse: bool = False, **kwargs: Any) -> List[PointData]:
         """Get Point value from multiple observation."""
-        mosaic_assets = self.assets_for_point(lon, lat, coord_crs=coord_crs)
-        if not mosaic_assets:
-            raise NoAssetFoundError(f"No assets found for point ({lon},{lat})")
+        mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
+
+        # Reproject input coordinates to mosaic geographic CRS if needed
+        if coord_crs != mosaic_tms.rasterio_geographic_crs:
+            xs, ys = transform(coord_crs, mosaic_tms.rasterio_geographic_crs, [lon], [lat])
+            lon, lat = xs[0], ys[0]
+
+        # Find the tile containing the point at quadkey_zoom
+        tile = mosaic_tms.tile(lon, lat, self.quadkey_zoom)
+
+        # Get assets for that tile
+        assets = self.get_assets(tile.x, tile.y, tile.z)
+        if not assets:
+            raise NoAssetFoundError(f"No assets found for point {lon}, {lat}")
 
         if reverse:
-            mosaic_assets = list(reversed(mosaic_assets))
+            assets = list(reversed(assets))
 
-        def _reader(
-            asset: str, lon: float, lat: float, coord_crs: CRS, **kwargs
-        ) -> PointData:
-            with self.reader(asset, **self.reader_options) as src_dst:
-                return src_dst.point(lon, lat, coord_crs=coord_crs, **kwargs)
+        results = []
+        for asset in assets:
+            with self.reader(asset, tms=self.tms, **self.reader_options) as src:
+                # Transform point coordinates from mosaic geographic CRS to asset CRS if needed
+                if mosaic_tms.rasterio_geographic_crs != src.crs:
+                    xs, ys = transform(mosaic_tms.rasterio_geographic_crs, src.crs, [lon], [lat])
+                    x, y = xs[0], ys[0]
+                else:
+                    x, y = lon, lat
 
-        if "allowed_exceptions" not in kwargs:
-            kwargs.update({"allowed_exceptions": (PointOutsideBounds,)})
+                # Read point data from asset
+                point_data = src.point(x, y, **kwargs)
+                results.append(point_data)
 
-        return list(
-            multi_values(mosaic_assets, _reader, lon, lat, coord_crs, **kwargs).items()
-        )
+        return results
 
     def info(self, quadkeys: bool = False) -> Info:  # type: ignore
         """Mosaic info."""
