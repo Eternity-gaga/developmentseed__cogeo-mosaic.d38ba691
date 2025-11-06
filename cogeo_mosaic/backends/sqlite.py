@@ -348,7 +348,10 @@ class SQLiteBackend(BaseBackend):
             row = self.db.execute(
                 f'SELECT assets FROM "{self.mosaic_name}" WHERE quadkey=?;', (quadkey,)
             ).fetchone()
-            return row["assets"] if row else []
+            if row:
+                return row["assets"]
+            else:
+                return None
 
     def _mosaic_exists(self) -> bool:
         """Check if the mosaic Table already exists."""
