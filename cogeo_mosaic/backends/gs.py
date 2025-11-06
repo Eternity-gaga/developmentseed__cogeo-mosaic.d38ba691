@@ -66,7 +66,7 @@ class GCSBackend(BaseBackend):
         body = self._get_object(self.key, self.bucket)
         self._file_byte_size = len(body)
 
-        if self.key.endswith(".gz"):
+        if self.key.endswith(".gzip"):
             body = _decompress_gz(body)
 
         return MosaicJSON(**json.loads(body))
