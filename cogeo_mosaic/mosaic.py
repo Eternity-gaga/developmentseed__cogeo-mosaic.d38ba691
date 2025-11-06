@@ -203,44 +203,6 @@ class MosaicJSON(BaseModel, validate_assignment=True):
 
         with ExitStack() as ctx:
             fout = ctx.enter_context(open(os.devnull, "w")) if quiet else sys.stderr
-            with click.progressbar(  # type: ignore
-                tiles, file=fout, show_percent=True, label="Iterate over quadkeys"
-            ) as bar:
-                for tile in bar:
-                    quadkey = tms.quadkey(tile)
-                    tile_geom = polygons(
-                        tms.feature(tile)["geometry"]["coordinates"][0]
-                    )
-
-                    # Find intersections from rtree
-                    intersections_idx = sorted(
-                        tree.query(tile_geom, predicate="intersects")
-                    )
-                    if len(intersections_idx) == 0:
-                        continue
-
-                    intersect_dataset, intersect_geoms = zip(
-                        *[
-                            (features[idx], dataset_geoms[idx])
-                            for idx in intersections_idx
-                        ]
-                    )
-
-                    dataset = asset_filter(
-                        tile, intersect_dataset, intersect_geoms, **kwargs
-                    )
-
-                    if dataset:
-                        assets = [accessor(f) for f in dataset]
-                        if asset_prefix:
-                            assets = [
-                                re.sub(rf"^{asset_prefix}", "", asset)
-                                if asset.startswith(asset_prefix)
-                                else asset
-                                for asset in assets
-                            ]
-
-                        mosaic_definition["tiles"][quadkey] = assets
 
         return cls(**mosaic_definition)
 
