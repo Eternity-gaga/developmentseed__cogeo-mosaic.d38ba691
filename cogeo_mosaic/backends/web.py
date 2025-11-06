@@ -58,7 +58,7 @@ class HttpBackend(BaseBackend):
 
     def write(self, overwrite: bool = True):
         """Write mosaicjson document."""
-        raise NotImplementedError
+        return None
 
     def update(
         self,
