@@ -6,10 +6,12 @@ import zlib
 from typing import Any
 
 
-def _compress_gz_json(data: str) -> bytes:
-    gzip_compress = zlib.compressobj(9, zlib.DEFLATED, zlib.MAX_WBITS | 16)
-
-    return gzip_compress.compress(data.encode("utf-8")) + gzip_compress.flush()
+def _compress_gz_json(data: str) ->bytes:
+    """TODO: Implement this function"""
+    compressor = zlib.compressobj(level=9, wbits=16 + zlib.MAX_WBITS)
+    compressed = compressor.compress(data.encode())
+    compressed += compressor.flush()
+    return compressed
 
 
 def _decompress_gz(gzip_buffer: bytes):
