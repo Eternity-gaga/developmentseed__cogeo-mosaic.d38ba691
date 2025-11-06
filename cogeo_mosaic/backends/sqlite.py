@@ -312,18 +312,11 @@ class SQLiteBackend(BaseBackend):
         TTLCache(maxsize=cache_config.maxsize, ttl=cache_config.ttl),
         key=lambda self, x, y, z: hashkey(self.input, x, y, z, self.mosaicid),
     )
-    def get_assets(self, x: int, y: int, z: int) -> List[str]:
+    def get_assets(self, x: int, y: int, z: int) ->List[str]:
         """Find assets."""
-        mercator_tile = morecantile.Tile(x=x, y=y, z=z)
-        quadkeys = self.find_quadkeys(mercator_tile, self.quadkey_zoom)
-        assets = list(
-            dict.fromkeys(
-                itertools.chain.from_iterable([self._fetch(qk) for qk in quadkeys])
-            )
-        )
-        if self.mosaic_def.asset_prefix:
-            assets = [self.mosaic_def.asset_prefix + asset for asset in assets]
-
+        tile = morecantile.Tile(x=x, y=y, z=z)
+        quadkey = tile.quadkey
+        assets = self._fetch(quadkey)
         return assets
 
     @property
