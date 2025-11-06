@@ -269,7 +269,6 @@ class BaseBackend(BaseReader):
 
         # get parent
         if tile.z > quadkey_zoom:
-            depth = tile.z - quadkey_zoom
             for _ in range(depth):
                 tile = mosaic_tms.parent(tile)[0]
 
@@ -281,7 +280,7 @@ class BaseBackend(BaseReader):
 
             tiles = [tile]
             for _ in range(depth):
-                tiles = sum([mosaic_tms.children(t) for t in tiles], [])
+                pass
 
             tiles = list(filter(lambda t: t.z == quadkey_zoom, tiles))
             return [mosaic_tms.quadkey(*tile) for tile in tiles]
