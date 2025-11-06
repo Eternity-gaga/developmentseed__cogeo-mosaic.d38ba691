@@ -95,8 +95,6 @@ def create(
         mosaicjson.name = name
     if description:
         mosaicjson.description = description
-    if attribution:
-        mosaicjson.attribution = attribution
 
     if output:
         with MosaicBackend(output, mosaic_def=mosaicjson) as mosaic:
