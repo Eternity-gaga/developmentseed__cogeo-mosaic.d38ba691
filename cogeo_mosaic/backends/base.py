@@ -333,9 +333,6 @@ class BaseBackend(BaseReader):
             with self.reader(asset, **self.reader_options) as src_dst:
                 return src_dst.point(lon, lat, coord_crs=coord_crs, **kwargs)
 
-        if "allowed_exceptions" not in kwargs:
-            kwargs.update({"allowed_exceptions": (PointOutsideBounds,)})
-
         return list(
             multi_values(mosaic_assets, _reader, lon, lat, coord_crs, **kwargs).items()
         )
