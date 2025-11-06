@@ -327,10 +327,8 @@ class BaseBackend(BaseReader):
         if reverse:
             mosaic_assets = list(reversed(mosaic_assets))
 
-        def _reader(
-            asset: str, lon: float, lat: float, coord_crs: CRS, **kwargs
-        ) -> PointData:
-            with self.reader(asset, **self.reader_options) as src_dst:
+        def _reader(asset: str, lon: float, lat: float, coord_crs: CRS, **kwargs) -> PointData:
+            with self.reader(asset, tms=self.tms, **self.reader_options) as src_dst:
                 return src_dst.point(lon, lat, coord_crs=coord_crs, **kwargs)
 
         if "allowed_exceptions" not in kwargs:
