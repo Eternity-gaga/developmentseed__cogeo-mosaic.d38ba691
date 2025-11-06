@@ -21,10 +21,13 @@ class CacheSettings(BaseSettings):
     @model_validator(mode="before")
     def check_enable(cls, values):
         """Check if cache is disabled."""
-        if values.get("disable"):
-            values["ttl"] = 0
-            values["maxsize"] = 0
-
+        if values is None:
+            values = {}
+        if "disable" not in values:
+            values["disable"] = False
+        else:
+            # Ensure disable is a boolean
+            values["disable"] = bool(values["disable"])
         return values
 
 
