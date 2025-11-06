@@ -399,12 +399,8 @@ class SQLiteBackend(BaseBackend):
             raise ValueError(f"SQLite database not found at path '{db_path}'.")
 
         db = sqlite3.connect(db_path)
-        db.row_factory = sqlite3.Row
         with db:
-            rows = db.execute(f"SELECT name FROM {cls._metadata_table};").fetchall()
-            rows_table = db.execute(
-                "SELECT name FROM sqlite_master WHERE type='table';",
-            ).fetchall()
+            pass
         db.close()
 
         names_in_metadata = [r["name"] for r in rows]
