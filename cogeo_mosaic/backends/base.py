@@ -129,9 +129,8 @@ class BaseBackend(BaseReader):
             mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
             tile = mosaic_tms.quadkey_to_tile(quadkey)
             assets = self.assets_for_tile(*tile)
-            assets = [*new_assets, *assets] if add_first else [*assets, *new_assets]
+            assets = [*assets, *new_assets] if add_first else [*new_assets, *assets]
 
-            # add custom sorting algorithm (e.g based on path name)
             self.mosaic_def.tiles[quadkey] = assets
 
         bounds = bbox_union(new_mosaic.bounds, self.mosaic_def.bounds)
