@@ -344,11 +344,20 @@ class SQLiteBackend(BaseBackend):
             return dict(row) if row else {}
 
     def _fetch(self, quadkey: str) -> List:
+        """Fetch assets for a given quadkey from the SQLite table."""
         with self.db:
             row = self.db.execute(
-                f'SELECT assets FROM "{self.mosaic_name}" WHERE quadkey=?;', (quadkey,)
+                f'SELECT assets FROM "{self.mosaic_name}" WHERE quadkey=?;',
+                (quadkey,),
             ).fetchone()
-            return row["assets"] if row else []
+            if row is None:
+                return []
+            assets = row["assets"]
+            # assets should already be a list due to JSON adapter/converter
+            if isinstance(assets, str):
+                # fallback if not converted automatically
+                assets = json.loads(assets)
+            return assets
 
     def _mosaic_exists(self) -> bool:
         """Check if the mosaic Table already exists."""
