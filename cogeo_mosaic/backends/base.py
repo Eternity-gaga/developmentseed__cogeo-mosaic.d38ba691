@@ -248,7 +248,7 @@ class BaseBackend(BaseReader):
 
         return assets
 
-    def find_quadkeys(self, tile: Tile, quadkey_zoom: int) -> List[str]:
+    def find_quadkeys(self, tile: Tile, quadkey_zoom: int) ->List[str]:
         """
         Find quadkeys at desired zoom for tile
 
@@ -265,29 +265,31 @@ class BaseBackend(BaseReader):
             List[str] of quadkeys
 
         """
-        mosaic_tms = self.mosaic_def.tilematrixset or WEB_MERCATOR_TMS
-
-        # get parent
-        if tile.z > quadkey_zoom:
-            depth = tile.z - quadkey_zoom
-            for _ in range(depth):
-                tile = mosaic_tms.parent(tile)[0]
-
-            return [mosaic_tms.quadkey(*tile)]
-
-        # get child
-        elif tile.z < quadkey_zoom:
-            depth = quadkey_zoom - tile.z
-
-            tiles = [tile]
-            for _ in range(depth):
-                tiles = sum([mosaic_tms.children(t) for t in tiles], [])
-
-            tiles = list(filter(lambda t: t.z == quadkey_zoom, tiles))
-            return [mosaic_tms.quadkey(*tile) for tile in tiles]
-
+        if quadkey_zoom == tile.z:
+            # Same zoom level, return the quadkey of the tile
+            return [self.tms.tile_to_quadkey(tile)]
+        elif quadkey_zoom < tile.z:
+            # Parent tile at quadkey_zoom
+            zoom_diff = tile.z - quadkey_zoom
+            parent_x = tile.x >> zoom_diff
+            parent_y = tile.y >> zoom_diff
+            parent_tile = Tile(x=parent_x, y=parent_y, z=quadkey_zoom)
+            return [self.tms.tile_to_quadkey(parent_tile)]
         else:
-            return [mosaic_tms.quadkey(*tile)]
+            # quadkey_zoom > tile.z, find all child tiles at quadkey_zoom
+            zoom_diff = quadkey_zoom - tile.z
+            # Calculate the range of child tiles
+            x_start = tile.x << zoom_diff
+            y_start = tile.y << zoom_diff
+            x_end = (tile.x + 1) << zoom_diff
+            y_end = (tile.y + 1) << zoom_diff
+
+            quadkeys = []
+            for x in range(x_start, x_end):
+                for y in range(y_start, y_end):
+                    child_tile = Tile(x=x, y=y, z=quadkey_zoom)
+                    quadkeys.append(self.tms.tile_to_quadkey(child_tile))
+            return quadkeys
 
     def tile(  # type: ignore
         self,
