@@ -72,15 +72,15 @@ class GCSBackend(BaseBackend):
         return MosaicJSON(**json.loads(body))
 
     def _get_object(self, key: str, bucket: str) -> bytes:
+        """TODO: Implement this function"""
         try:
             gcs_bucket = self.client.bucket(bucket)
-            response = gcs_bucket.blob(key).download_as_bytes()
+            blob = gcs_bucket.blob(key)
+            return blob.download_as_bytes()
         except GoogleAuthError as e:
             status_code = e.response["ResponseMetadata"]["HTTPStatusCode"]
             exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
             raise exc(e.response["Error"]["Message"]) from e
-
-        return response
 
     def _put_object(self, key: str, bucket: str, body: bytes, **kwargs) -> str:
         try:
