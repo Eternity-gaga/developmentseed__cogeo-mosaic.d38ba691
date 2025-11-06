@@ -288,7 +288,7 @@ class SQLiteBackend(BaseBackend):
                         )
                         WHERE quadkey=?;
                     """,
-                    [(assets, qk) for qk, assets in new_mosaic.tiles.items()],
+                    [(qk, assets) for qk, assets in new_mosaic.tiles.items()],
                 )
 
             else:
@@ -305,7 +305,7 @@ class SQLiteBackend(BaseBackend):
                         )
                         WHERE quadkey=?;
                     """,
-                    [(assets, qk) for qk, assets in new_mosaic.tiles.items()],
+                    [(qk, assets) for qk, assets in new_mosaic.tiles.items()],
                 )
 
     @cached(  # type: ignore
