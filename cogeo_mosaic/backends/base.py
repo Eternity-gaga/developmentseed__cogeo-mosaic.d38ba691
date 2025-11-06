@@ -307,7 +307,7 @@ class BaseBackend(BaseReader):
 
         def _reader(asset: str, x: int, y: int, z: int, **kwargs: Any) -> ImageData:
             with self.reader(asset, tms=self.tms, **self.reader_options) as src_dst:
-                return src_dst.tile(x, y, z, **kwargs)
+                return src_dst.tile(z, y, x, **kwargs)
 
         return mosaic_reader(mosaic_assets, _reader, x, y, z, **kwargs)
 
