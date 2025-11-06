@@ -316,10 +316,15 @@ class DynamoDBBackend(BaseBackend):
 
     def _mosaic_exists(self) -> bool:
         """Check if the mosaic already exists in the Table."""
-        item = self.table.get_item(
-            Key={"mosaicId": self.mosaic_name, "quadkey": self._metadata_quadkey}
-        ).get("Item", {})
-        return bool(item)
+        try:
+            resp = self.table.query(
+                KeyConditionExpression=Key("mosaicId").eq(self.mosaic_name),
+                Limit=1,
+            )
+            return "Items" in resp and len(resp["Items"]) > 0
+        except ClientError as e:
+            # If there's an error querying, assume mosaic does not exist
+            return False
 
     def delete(self):
         """Delete all items for a specific mosaic in the dynamoDB Table."""
