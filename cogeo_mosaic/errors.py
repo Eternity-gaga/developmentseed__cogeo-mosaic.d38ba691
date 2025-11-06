@@ -5,7 +5,7 @@ class MosaicError(Exception):
     """Base exception"""
 
 
-class MosaicAuthError(MosaicError):
+class MosaicAuthError(Exception):
     """Authentication error"""
 
 
