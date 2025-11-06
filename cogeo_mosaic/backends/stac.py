@@ -95,12 +95,6 @@ class STACBackend(BaseBackend):
 
         """
         logger.debug(f"Using STAC backend: {self.input}")
-
-        features = _fetch(
-            self.input,
-            self.query,
-            **self.stac_api_options,
-        )
         logger.debug(f"Creating mosaic from {len(features)} features")
 
         # We need a specific accessor for STAC
@@ -110,7 +104,6 @@ class STACBackend(BaseBackend):
 
         minzoom = options.pop("minzoom", None)
         maxzoom = options.pop("maxzoom", None)
-        mosaic_tms = options.get("tilematrixset", WEB_MERCATOR_TMS)
         if mosaic_tms == self.tms:
             minzoom, maxzoom = self.minzoom, self.maxzoom
         else:
