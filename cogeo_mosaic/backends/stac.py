@@ -179,16 +179,14 @@ def _fetch(  # noqa: C901
             r = httpx.post(url, headers=headers, json=q)
             r.raise_for_status()
         except httpx.HTTPStatusError as e:
-            # post-flight errors
             status_code = e.response.status_code
             exc = _HTTP_EXCEPTIONS.get(status_code, MosaicError)
             raise exc(e.response.content) from e
         except httpx.RequestError as e:
-            # pre-flight errors
             raise MosaicError(e.args[0].reason) from e
         return r.json()
 
-    page = 1
+    page = 0
     while True:
         logger.debug(f"Fetching page {page}")
         logger.debug("query: " + json.dumps(stac_query))
@@ -202,19 +200,13 @@ def _fetch(  # noqa: C901
             features = features[:max_items]
             break
 
-        # new STAC context spec
-        # {"page": 1, "limit": 1000, "matched": 5671, "returned": 1000}
-        # SAT-API META
-        # {"page": 4, "limit": 100, "found": 350, "returned": 50}
         ctx = results.get("context", results.get("meta"))
         matched = ctx.get("matched", ctx.get("found"))
 
         logger.debug(json.dumps(ctx))
-        # Check if there is more data to fetch
         if matched <= ctx["returned"]:
             break
 
-        # We shouldn't fetch more item than matched
         if len(features) == matched:
             break
 
@@ -224,7 +216,6 @@ def _fetch(  # noqa: C901
             )
         page += 1
 
-        # https://github.com/radiantearth/stac-api-spec/blob/master/api-spec.md#paging-extension
         if next_link_key:
             links = list(
                 filter(lambda link: link["rel"] == next_link_key, results["links"])
