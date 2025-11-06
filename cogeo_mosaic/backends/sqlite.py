@@ -330,10 +330,8 @@ class SQLiteBackend(BaseBackend):
     def _quadkeys(self) -> List[str]:
         """Return the list of quadkey tiles."""
         with self.db:
-            rows = self.db.execute(
-                f'SELECT quadkey FROM "{self.mosaic_name}";',
-            ).fetchall()
-        return [r["quadkey"] for r in rows]
+            rows = self.db.execute(f'SELECT quadkey FROM "{self.mosaic_name}";').fetchall()
+        return [row["quadkey"] for row in rows]
 
     def _fetch_metadata(self) -> Dict:
         with self.db:
