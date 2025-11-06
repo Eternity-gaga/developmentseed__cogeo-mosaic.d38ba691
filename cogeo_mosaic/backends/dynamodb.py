@@ -323,11 +323,29 @@ class DynamoDBBackend(BaseBackend):
 
     def delete(self):
         """Delete all items for a specific mosaic in the dynamoDB Table."""
-        logger.debug(f"Deleting all items for mosaic {self.mosaic_name}...")
-
-        quadkey_list = self._quadkeys + [self._metadata_quadkey]
-        with self.table.batch_writer() as batch_writer:
-            for item in quadkey_list:
-                batch_writer.delete_item(
-                    Key={"mosaicId": self.mosaic_name, "quadkey": item}
+        # Paginate through all items with mosaicId = self.mosaic_name
+        last_evaluated_key = None
+        while True:
+            if last_evaluated_key:
+                response = self.table.query(
+                    KeyConditionExpression=Key("mosaicId").eq(self.mosaic_name),
+                    ExclusiveStartKey=last_evaluated_key,
+                    ProjectionExpression="mosaicId, quadkey",
                 )
+            else:
+                response = self.table.query(
+                    KeyConditionExpression=Key("mosaicId").eq(self.mosaic_name),
+                    ProjectionExpression="mosaicId, quadkey",
+                )
+
+            items = response.get("Items", [])
+            if not items:
+                break
+
+            with self.table.batch_writer() as batch:
+                for item in items:
+                    batch.delete_item(Key={"mosaicId": item["mosaicId"], "quadkey": item["quadkey"]})
+
+            last_evaluated_key = response.get("LastEvaluatedKey")
+            if not last_evaluated_key:
+                break
