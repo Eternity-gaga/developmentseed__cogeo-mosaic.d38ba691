@@ -25,8 +25,6 @@ def default_stac_accessor(feature: Dict):
     link = list(filter(lambda link: link["rel"] == "self", feature["links"]))
     if link:
         return link[0]["href"]
-
-    link = list(filter(lambda link: link["rel"] == "root", feature["links"]))
     if link:
         return os.path.join(
             link[0]["href"],
