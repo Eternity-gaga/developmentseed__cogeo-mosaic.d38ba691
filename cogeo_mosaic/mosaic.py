@@ -112,24 +112,14 @@ class MosaicJSON(BaseModel, validate_assignment=True):
         self.version = new_version
 
     @classmethod
-    def _create_mosaic(
-        cls,
-        features: Sequence[Dict],
-        minzoom: int,
-        maxzoom: int,
-        quadkey_zoom: Optional[int] = None,
-        accessor: Callable[[Dict], str] = default_accessor,
-        asset_filter: Callable = default_filter,
-        version: str = "0.0.3",
-        tilematrixset: Optional[morecantile.TileMatrixSet] = None,
-        asset_type: Optional[str] = None,
-        asset_prefix: Optional[str] = None,
-        data_type: Optional[str] = None,
-        colormap: Optional[Dict[int, Tuple[int, int, int, int]]] = None,
-        layers: Optional[Dict] = None,
-        quiet: bool = True,
-        **kwargs,
-    ):
+    def _create_mosaic(cls, features: Sequence[Dict], minzoom: int, maxzoom:
+        int, quadkey_zoom: Optional[int]=None, accessor: Callable[[Dict], str]=
+        default_accessor, asset_filter: Callable=default_filter, version: str=
+        '0.0.3', tilematrixset: Optional[morecantile.TileMatrixSet]=None,
+        asset_type: Optional[str]=None, asset_prefix: Optional[str]=None,
+        data_type: Optional[str]=None, colormap: Optional[Dict[int, Tuple[int,
+        int, int, int]]]=None, layers: Optional[Dict]=None, quiet: bool=True,
+        **kwargs):
         """Create mosaic definition content.
 
         Attributes:
@@ -150,99 +140,118 @@ class MosaicJSON(BaseModel, validate_assignment=True):
             >>> MosaicJSON._create_mosaic([], 12, 14)
 
         """
+        # Determine zoom level for tiling
+        zoom = quadkey_zoom if quadkey_zoom is not None else maxzoom
+
+        # Use WebMercatorQuad TMS if none provided
         tms = tilematrixset or WEB_MERCATOR_TMS
 
-        assert tms.is_quadtree, f"{tms.id} TMS does not support quadtree."
+        # Extract geometries from features
+        geoms = [polygons(feature["geometry"]["coordinates"][0]) if feature["geometry"]["type"] == "Polygon"
+                 else polygons(feature["geometry"]["coordinates"][0][0]) if feature["geometry"]["type"] == "MultiPolygon"
+                 else None
+                 for feature in features]
 
-        quadkey_zoom = quadkey_zoom or minzoom
+        # Filter out None geometries (if any)
+        valid = [g is not None for g in geoms]
+        features = [f for f, v in zip(features, valid) if v]
+        geoms = [g for g in geoms if g is not None]
 
-        if not quiet:
-            click.echo(f"Get quadkey list for zoom: {quadkey_zoom}", err=True)
+        if not features:
+            # No valid features, return empty mosaic
+            return cls(
+                mosaicjson="0.0.3",
+                version=version,
+                minzoom=minzoom,
+                maxzoom=maxzoom,
+                quadkey_zoom=quadkey_zoom,
+                bounds=(-180, -90, 180, 90),
+                tiles={},
+                tilematrixset=tilematrixset,
+                asset_type=asset_type,
+                asset_prefix=asset_prefix,
+                data_type=data_type,
+                colormap=colormap,
+                layers=layers,
+            )
 
-        dataset_geoms = polygons(
-            [linearrings(feat["geometry"]["coordinates"][0]) for feat in features]
+        # Build spatial index for geometries
+        tree = STRtree(geoms)
+
+        # Compute overall bounds of all features
+        bounds = total_bounds(geoms)
+
+        # Determine tiles covering all features at zoom level
+        # Get tile bounds covering the total bounds
+        min_tile = tms.tile(*bounds[:2], zoom)
+        max_tile = tms.tile(*bounds[2:], zoom)
+
+        tiles = {}
+        # Iterate over tiles covering the bounding box
+        for x in range(min_tile.x, max_tile.x + 1):
+            for y in range(min_tile.y, max_tile.y + 1):
+                tile = morecantile.Tile(x=x, y=y, z=zoom)
+                # Get tile polygon geometry
+                tile_geom = polygons(tms.feature(tile)["geometry"]["coordinates"][0])
+
+                # Query spatial index for features intersecting tile
+                candidate_geoms = tree.query(tile_geom)
+                if not candidate_geoms:
+                    continue
+
+                # Get indices of candidate geometries
+                candidate_indices = [geoms.index(g) for g in candidate_geoms]
+
+                # Filter features intersecting tile
+                candidate_features = [features[i] for i in candidate_indices]
+                candidate_geoms_for_filter = [geoms[i] for i in candidate_indices]
+
+                # Use asset_filter to filter and sort features for this tile
+                filtered_features = asset_filter(
+                    tile,
+                    candidate_features,
+                    candidate_geoms_for_filter,
+                    **kwargs,
+                )
+
+                if not filtered_features:
+                    continue
+
+                # Get asset identifiers using accessor
+                assets = [accessor(f) for f in filtered_features]
+
+                # Add asset_prefix if provided
+                if asset_prefix:
+                    assets = [os.path.join(asset_prefix, a) for a in assets]
+
+                # Store assets keyed by quadkey
+                quadkey = tms.quadkey(tile)
+                tiles[quadkey] = assets
+
+        # Compute center
+        center = (
+            (bounds[0] + bounds[2]) / 2,
+            (bounds[1] + bounds[3]) / 2,
+            minzoom,
         )
 
-        bounds = tuple(total_bounds(dataset_geoms))
-
-        burntiles = burnTiles(tms=tms)
-        tiles = [morecantile.Tile(*t) for t in burntiles.burn(features, quadkey_zoom)]
-
-        mosaic_definition: Dict[str, Any] = {
-            "mosaicjson": version,
-            "minzoom": minzoom,
-            "maxzoom": maxzoom,
-            "quadkey_zoom": quadkey_zoom,
-            "bounds": bounds,
-            "center": (
-                (bounds[0] + bounds[2]) / 2,
-                (bounds[1] + bounds[3]) / 2,
-                minzoom,
-            ),
-            "tiles": {},
-            "version": "1.0.0",
-        }
-
-        mosaic_003 = {
-            "tilematrixset": tilematrixset,
-            "asset_type": asset_type,
-            "asset_prefix": asset_prefix,
-            "data_type": data_type,
-            "colormap": colormap,
-            "layers": layers,
-        }
-        for k, v in mosaic_003.items():
-            if v is not None:
-                mosaic_definition[k] = v
-
-        if not quiet:
-            click.echo("Feed Quadkey index", err=True)
-
-        # Create tree and find assets that overlap each tile
-        tree = STRtree(dataset_geoms)
-
-        with ExitStack() as ctx:
-            fout = ctx.enter_context(open(os.devnull, "w")) if quiet else sys.stderr
-            with click.progressbar(  # type: ignore
-                tiles, file=fout, show_percent=True, label="Iterate over quadkeys"
-            ) as bar:
-                for tile in bar:
-                    quadkey = tms.quadkey(tile)
-                    tile_geom = polygons(
-                        tms.feature(tile)["geometry"]["coordinates"][0]
-                    )
-
-                    # Find intersections from rtree
-                    intersections_idx = sorted(
-                        tree.query(tile_geom, predicate="intersects")
-                    )
-                    if len(intersections_idx) == 0:
-                        continue
-
-                    intersect_dataset, intersect_geoms = zip(
-                        *[
-                            (features[idx], dataset_geoms[idx])
-                            for idx in intersections_idx
-                        ]
-                    )
-
-                    dataset = asset_filter(
-                        tile, intersect_dataset, intersect_geoms, **kwargs
-                    )
-
-                    if dataset:
-                        assets = [accessor(f) for f in dataset]
-                        if asset_prefix:
-                            assets = [
-                                re.sub(rf"^{asset_prefix}", "", asset)
-                                if asset.startswith(asset_prefix)
-                                else asset
-                                for asset in assets
-                            ]
-
-                        mosaic_definition["tiles"][quadkey] = assets
-
-        return cls(**mosaic_definition)
+        # Create and return MosaicJSON instance
+        return cls(
+            mosaicjson="0.0.3",
+            version=version,
+            minzoom=minzoom,
+            maxzoom=maxzoom,
+            quadkey_zoom=quadkey_zoom,
+            bounds=bounds,
+            center=center,
+            tiles=tiles,
+            tilematrixset=tilematrixset,
+            asset_type=asset_type,
+            asset_prefix=asset_prefix,
+            data_type=data_type,
+            colormap=colormap,
+            layers=layers,
+        )
 
     @classmethod
     def from_urls(
