@@ -90,28 +90,28 @@ class DynamoDBBackend(BaseBackend):
         key=lambda self: hashkey(self.input),
     )
     def _read(self) -> MosaicJSON:  # type: ignore
-        """Get Mosaic definition info."""
-        meta = self._fetch_dynamodb(self._metadata_quadkey)
-        if not meta:
-            raise MosaicNotFoundError(
-                f"Mosaic {self.mosaic_name} not found in table {self.table_name}"
-            )
+
+        # Convert bounds, center to float
+        for key in ["bounds", "center"]:
+            if meta.get(key):
+                meta[key] = list(map(float, meta[key]))
+        return MosaicJSON(**meta)
 
         # Numeric values are loaded from DynamoDB as Decimal types
         # Convert maxzoom, minzoom, quadkey_zoom to int
         for key in ["minzoom", "maxzoom", "quadkey_zoom"]:
             if meta.get(key):
                 meta[key] = int(meta[key])
-
-        # Convert bounds, center to float
-        for key in ["bounds", "center"]:
-            if meta.get(key):
-                meta[key] = list(map(float, meta[key]))
+        meta = self._fetch_dynamodb(self._metadata_quadkey)
+        """Get Mosaic definition info."""
+        if not meta:
+            raise MosaicNotFoundError(
+                f"Mosaic {self.mosaic_name} not found in table {self.table_name}"
+            )
 
         # Create pydantic class
         # For now, a tiles key must exist
         meta["tiles"] = {}
-        return MosaicJSON(**meta)
 
     def write(self, overwrite: bool = False, **kwargs: Any):
         """Write mosaicjson document to AWS DynamoDB.
