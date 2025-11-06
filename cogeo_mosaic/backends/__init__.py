@@ -24,7 +24,6 @@ def MosaicBackend(input: str, *args: Any, **kwargs: Any) -> BaseBackend:  # noqa
 
     # `stac+https//{hostname}/{path}`
     elif parsed.scheme and parsed.scheme.startswith("stac+"):
-        input = input.replace("stac+", "")
         return STACBackend(input, *args, **kwargs)
 
     # `s3:///{bucket}{key}`
